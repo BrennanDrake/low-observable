@@ -8,8 +8,9 @@ namespace LowObservable.Unity.Escape
     /// <summary>
     /// Sound for the escape campaign: one-shot effects for core events and a music loop per zone. Clips load
     /// from <c>Assets/LowObservable/Resources/LowObservable/Audio</c> (CC0, Kenney; see THIRD_PARTY_ASSETS.md);
-    /// a missing clip is just silent. Effects are panned by where they happen relative to the camera, and the
-    /// music speeds up a touch while WARDEN is on alert. N mutes the music.
+    /// a missing clip is just silent. Effects are panned by where they happen relative to the camera. Music
+    /// rotates through the zone's calm tracks and crossfades to an alert track while WARDEN is on alert.
+    /// N mutes the music.
     /// </summary>
     public sealed class EscapeAudio : MonoBehaviour
     {
@@ -18,16 +19,34 @@ namespace LowObservable.Unity.Escape
         public EscapeGame Game;
         [Range(0f, 1f)] public float EffectsVolume = 0.8f;
         [Range(0f, 1f)] public float MusicVolume = 0.22f;
-        public float AlertMusicPitch = 1.08f;
         [Tooltip("World distance (m) at which an effect is panned fully left or right.")]
         public float PanDistance = 12f;
 
         private readonly Dictionary<string, AudioClip> _clips = new Dictionary<string, AudioClip>();
         private readonly List<AudioSource> _voices = new List<AudioSource>();
-        private AudioSource _music;
+        [Tooltip("Seconds to crossfade between the calm and alert music.")]
+        public float MusicFade = 1.5f;
+
+        private AudioSource _calm;
+        private AudioSource _tense;
         private string _musicZone;
+        private int _trackIndex;
         private bool _musicMuted;
         private int _step;
+        private float _alertMix;
+
+        // Calm tracks rotate within a zone (Kenney loops are short, so one alone gets repetitive); the alert
+        // track crossfades in while WARDEN is on alert, which turns the alert state into something you hear.
+        private static readonly Dictionary<string, string[]> CalmTracks = new Dictionary<string, string[]>
+        {
+            { "cellblock", new[] { "music_cellblock", "music_cellblock_b" } },
+            { "offices", new[] { "music_offices_b", "music_offices" } },
+            { "labs", new[] { "music_labs", "music_labs_b" } },
+        };
+        private static readonly Dictionary<string, string> AlertTracks = new Dictionary<string, string>
+        {
+            { "cellblock", "music_alert" }, { "offices", "music_alert" }, { "labs", "music_alert_labs" },
+        };
 
         private void Start()
         {
@@ -37,16 +56,24 @@ namespace LowObservable.Unity.Escape
                 var cam = Camera.main;
                 (cam != null ? cam.gameObject : gameObject).AddComponent<AudioListener>();
             }
-            _music = gameObject.AddComponent<AudioSource>();
-            _music.loop = true;
-            _music.playOnAwake = false;
-            _music.spatialBlend = 0f;
+            _calm = MusicSource(false);
+            _tense = MusicSource(true);
             Game.EventRaised += OnEvent;
         }
 
         private void OnDestroy()
         {
             if (Game != null) Game.EventRaised -= OnEvent;
+        }
+
+        private AudioSource MusicSource(bool loop)
+        {
+            var src = gameObject.AddComponent<AudioSource>();
+            src.loop = loop;
+            src.playOnAwake = false;
+            src.spatialBlend = 0f;
+            src.volume = 0f;
+            return src;
         }
 
         private void Update()
@@ -57,15 +84,36 @@ namespace LowObservable.Unity.Escape
             if (zone != _musicZone)
             {
                 _musicZone = zone;
-                var clip = zone != null ? Clip("music_" + zone) : null;
-                if (clip == null) _music.Stop();
-                else if (_music.clip != clip) { _music.clip = clip; _music.Play(); }
+                _trackIndex = 0;
+                _calm.Stop();
+                _tense.Stop();
+                if (zone != null && AlertTracks.TryGetValue(zone, out var alert))
+                {
+                    _tense.clip = Clip(alert);
+                    if (_tense.clip != null) _tense.Play();
+                }
             }
+            // Calm playlist: when a track ends, play the zone's next one.
+            if (zone != null && !_calm.isPlaying && CalmTracks.TryGetValue(zone, out var tracks))
+            {
+                for (int k = 0; k < tracks.Length; k++)
+                {
+                    var clip = Clip(tracks[(_trackIndex + k) % tracks.Length]);
+                    if (clip == null) continue;
+                    _calm.clip = clip;
+                    _calm.Play();
+                    _trackIndex = (_trackIndex + k + 1) % tracks.Length;
+                    break;
+                }
+            }
+
             bool playing = stage != null && Game.Screen == EscapeScreen.Playing;
-            float target = _musicMuted || stage == null ? 0f : playing ? MusicVolume : MusicVolume * 0.5f;
-            _music.volume = Mathf.MoveTowards(_music.volume, target, Time.unscaledDeltaTime * 0.5f);
-            float pitch = stage != null && stage.OnAlert ? AlertMusicPitch : 1f;
-            _music.pitch = Mathf.MoveTowards(_music.pitch, pitch, Time.unscaledDeltaTime * 0.2f);
+            float level = _musicMuted || stage == null ? 0f : playing ? MusicVolume : MusicVolume * 0.5f;
+            bool alerted = stage != null && stage.OnAlert && playing;
+            _alertMix = Mathf.MoveTowards(_alertMix, alerted ? 1f : 0f, Time.unscaledDeltaTime / Mathf.Max(0.05f, MusicFade));
+            float step = Time.unscaledDeltaTime * 0.6f;
+            _calm.volume = Mathf.MoveTowards(_calm.volume, level * (1f - _alertMix), step);
+            _tense.volume = Mathf.MoveTowards(_tense.volume, level * _alertMix, step);
         }
 
         private void OnEvent(StageEvent e)
@@ -81,7 +129,7 @@ namespace LowObservable.Unity.Escape
                     Play($"step_{surface}_{_step++ % 5}", e, vol);
                     break;
                 }
-                case StageEventType.Suspicious: Play("suspicious", e, 0.7f); break;
+                case StageEventType.Suspicious: Play("suspicious", e, 0.35f); break;
                 case StageEventType.Sighted: Play("sighted", e, 0.6f); break;
                 case StageEventType.Captured: Play("captured", e, 1f); break;
                 case StageEventType.DoorOpened: Play("door", e, 0.8f); break;
@@ -91,7 +139,7 @@ namespace LowObservable.Unity.Escape
                 case StageEventType.ToolUnlocked: Play("pickup", e, 0.9f); break;
                 case StageEventType.KeycardTaken: Play("keycard", e, 0.8f); break;
                 case StageEventType.ThrowLanded: Play("throw_land", e, 0.9f); break;
-                case StageEventType.Noise: Play("noisemaker", e, 0.6f); break;
+                case StageEventType.Noise: Play("noisemaker", e, 0.25f); break;
                 case StageEventType.JammerPlaced: Play("jammer", e, 0.6f); break;
                 case StageEventType.MirrorPlaced: Play("mirror", e, 0.7f); break;
                 case StageEventType.Forged: Play("forge", e, 0.8f); break;

@@ -58,7 +58,7 @@ SOUNDS = {
         for i in range(5)
     },
     **{f"step_carpet_{i}": f"{A}/Impact Sounds/Audio/footstep_carpet_00{i}.ogg" for i in range(5)},
-    "suspicious": f"{A}/Interface Sounds/Audio/question_001.ogg",
+    "suspicious": f"{A}/Interface Sounds/Audio/bong_001.ogg",
     "sighted": f"{A}/Interface Sounds/Audio/error_006.ogg",
     "captured": f"{A}/Impact Sounds/Audio/impactPunch_heavy_000.ogg",
     "door": f"{A}/Sci-Fi Sounds/Audio/doorOpen_000.ogg",
@@ -67,7 +67,7 @@ SOUNDS = {
     "pickup": f"{A}/Interface Sounds/Audio/pluck_001.ogg",
     "keycard": f"{A}/Interface Sounds/Audio/select_002.ogg",
     "throw_land": f"{A}/Impact Sounds/Audio/impactTin_medium_000.ogg",
-    "noisemaker": f"{A}/Sci-Fi Sounds/Audio/computerNoise_000.ogg",
+    "noisemaker": f"{A}/Retro Sounds 1/Audio/radar1.ogg",
     "jammer": f"{A}/Sci-Fi Sounds/Audio/forceField_000.ogg",
     "mirror": f"{A}/Interface Sounds/Audio/glass_001.ogg",
     "forge": f"{A}/Interface Sounds/Audio/glitch_001.ogg",
@@ -82,6 +82,11 @@ SOUNDS = {
     "music_cellblock": f"{A}/Music Loops/Loops/Infinite Descent.ogg",
     "music_offices": f"{A}/Music Loops/Loops/Mission Plausible.ogg",
     "music_labs": f"{A}/Music Loops/Loops/Space Cadet.ogg",
+    "music_cellblock_b": f"{A}/Music Loops/Loops/Sad Descent.ogg",
+    "music_offices_b": f"{A}/Music Loops/Loops/Mishief Stroll.ogg",
+    "music_labs_b": f"{A}/Music Loops/Loops/Flowing Rocks.ogg",
+    "music_alert": f"{A}/Music Loops/Loops/Drumming Sticks.ogg",
+    "music_alert_labs": f"{A}/Music Loops/Loops/Alpha Dance.ogg",
 }
 
 

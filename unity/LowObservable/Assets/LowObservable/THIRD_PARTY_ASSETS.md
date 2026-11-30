@@ -18,11 +18,14 @@ from the build machine. The originals are the same packs on kenney.nl.
 | `Art/crate.png`, `roomba.png`, `decor_*.png` | Topdown Shooter | 64 px tiles cut from `Tilesheet/tilesheet_complete.png` (props area, columns 18-25) |
 | `Audio/step_concrete_*.ogg`, `step_carpet_*.ogg` | Impact Sounds | `footstep_concrete_00N.ogg`, `footstep_carpet_00N.ogg` |
 | `Audio/captured.ogg`, `throw_land.ogg`, `bump.ogg`, `hide.ogg` | Impact Sounds | `impactPunch_heavy_000`, `impactTin_medium_000`, `impactPlate_light_000`, `impactWood_light_000` |
-| `Audio/door.ogg`, `noisemaker.ogg`, `jammer.ogg`, `laser.ogg` | Sci-Fi Sounds | `doorOpen_000`, `computerNoise_000`, `forceField_000`, `laserSmall_000` |
-| `Audio/suspicious.ogg`, `sighted.ogg`, `denied.ogg` | Interface Sounds | `question_001`, `error_006`, `error_001` |
+| `Audio/door.ogg`, `jammer.ogg`, `laser.ogg` | Sci-Fi Sounds | `doorOpen_000`, `forceField_000`, `laserSmall_000` |
+| `Audio/noisemaker.ogg` | Retro Sounds 1 | `radar1` |
+| `Audio/suspicious.ogg`, `sighted.ogg`, `denied.ogg` | Interface Sounds | `bong_001`, `error_006`, `error_001` |
 | `Audio/terminal_tick.ogg`, `terminal_done.ogg`, `escaped.ogg` | Interface Sounds | `tick_002`, `confirmation_002`, `confirmation_004` |
 | `Audio/pickup.ogg`, `keycard.ogg`, `mirror.ogg`, `forge.ogg`, `lights.ogg`, `exploit.ogg`, `note.ogg` | Interface Sounds | `pluck_001`, `select_002`, `glass_001`, `glitch_001`, `switch_002`, `maximize_006`, `scroll_001` |
 | `Audio/music_cellblock.ogg`, `music_offices.ogg`, `music_labs.ogg` | Music Loops | `Loops/Infinite Descent.ogg`, `Loops/Mission Plausible.ogg`, `Loops/Space Cadet.ogg` |
+| `Audio/music_cellblock_b.ogg`, `music_offices_b.ogg`, `music_labs_b.ogg` | Music Loops | `Loops/Sad Descent.ogg`, `Loops/Mishief Stroll.ogg`, `Loops/Flowing Rocks.ogg` |
+| `Audio/music_alert.ogg`, `music_alert_labs.ogg` | Music Loops | `Loops/Drumming Sticks.ogg`, `Loops/Alpha Dance.ogg` |
 
 Recreate them all with `python3 scripts/pc/fetch_assets.py` (needs git and Pillow).
 

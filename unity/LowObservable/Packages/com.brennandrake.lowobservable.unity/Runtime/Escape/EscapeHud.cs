@@ -129,6 +129,11 @@ namespace LowObservable.Unity.Escape
             GUILayout.Label($"<b>{number}{stage.Definition.Title}</b>  <color=#888>{stage.Definition.Zone}  {EscapeStyles.FormatTime(stage.Time)}</color>", _s.Label);
             string sandbox = Game.IsSandboxRun ? "  <color=#FFD060>(sandbox)</color>" : "";
             GUILayout.Label($"WARDEN runs <color=#FF6070><b>{spec.ProductName}</b></color>{sandbox}", _s.Label);
+            // Live challenges, so a run has stakes before the results screen: stay unseen, beat par.
+            double parLeft = stage.Definition.Par - stage.Time;
+            string ghost = stage.Detections == 0 ? "<color=#7CFFA0>Ghost ✓</color>" : "<color=#777>Ghost ✗</color>";
+            string par = parLeft >= 0 ? $"<color=#7CFFA0>Par −{EscapeStyles.FormatTime(parLeft)}</color>" : $"<color=#777>Par +{EscapeStyles.FormatTime(-parLeft)}</color>";
+            GUILayout.Label($"{ghost}   {par}", _s.Small);
 
             double exposure = stage.Exposure;
             string state; Color color;

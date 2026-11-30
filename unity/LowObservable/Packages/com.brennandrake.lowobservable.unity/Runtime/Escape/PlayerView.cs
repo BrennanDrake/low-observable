@@ -18,6 +18,10 @@ namespace LowObservable.Unity.Escape
         private GameObject _body;
         private GameObject _heading;
         private SpriteRenderer _sprite;
+        private Vector3 _lastPos;
+        private float _walkPhase;
+        [Tooltip("Degrees the sprite rocks side to side while walking.")]
+        public float WaddleDegrees = 7f;
         private LineRenderer _aimLine;
         private LineRenderer _aimShape;
         private LineRenderer _mirrorPreview;
@@ -76,7 +80,12 @@ namespace LowObservable.Unity.Escape
             {
                 // Kenney's sprite faces +X, which is heading 0. Hidden: small and see-through, inside the crate.
                 _sprite.transform.position = p;
-                _sprite.transform.rotation = UnityConvert.HeadingRotation(stage.PlayerHeading);
+                // Waddle: rock with distance travelled, so it speeds up with running and stops when you do.
+                float moved = (p - _lastPos).magnitude;
+                _lastPos = p;
+                if (moved < 0.5f) _walkPhase += moved * 9f;
+                float rock = moved > 1e-4f && !stage.Hidden ? Mathf.Sin(_walkPhase) * WaddleDegrees : 0f;
+                _sprite.transform.rotation = UnityConvert.HeadingRotation(stage.PlayerHeading) * Quaternion.Euler(0, 0, rock);
                 float size = 0.75f * scale;
                 _sprite.transform.localScale = new Vector3(size, size, 1f);
                 _sprite.color = flash ? EscapePalette.Alarm : stage.Hidden ? new Color(1f, 1f, 1f, 0.45f) : Color.white;

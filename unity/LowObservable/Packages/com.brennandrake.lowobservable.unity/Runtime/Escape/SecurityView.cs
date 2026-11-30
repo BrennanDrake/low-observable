@@ -119,7 +119,11 @@ namespace LowObservable.Unity.Escape
                 {
                     // Kenney's characters face +X, like our headings. Tint by mode so state still reads at a glance.
                     var tint = Color.Lerp(Color.white, body, 0.45f);
-                    _unitSprites.Next(sprite, u.Pose.Position.ToVector3(), Deg(u.Pose.Theta), 0.75f, tint);
+                    // Waddle while moving (phase from position, so each unit rocks with its own steps).
+                    var pos = u.Pose.Position.ToVector3();
+                    bool walking = u.Mode != GuardMode.Search && u.SuspiciousTimer <= 0 && u.Mode != GuardMode.CheckLocker;
+                    float rock = walking ? Mathf.Sin((pos.x + pos.y) * 9f) * 6f : 0f;
+                    _unitSprites.Next(sprite, pos, Deg(u.Pose.Theta) + rock, 0.75f, tint);
                     _heads.Next(body, (u.Pose.Position + Vec2.FromAngle(u.LookHeading, 0.45)).ToVector3(), Deg(u.LookHeading), 0.35f);
                 }
                 else

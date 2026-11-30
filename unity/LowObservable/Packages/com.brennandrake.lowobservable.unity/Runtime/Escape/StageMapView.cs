@@ -121,12 +121,37 @@ namespace LowObservable.Unity.Escape
                     AddQuad(toWalls ? wv : fv, toWalls ? wc : fc, toWalls ? wu : fu, toWalls ? wt : ft, i * s, j * s, s, c);
                 }
             }
+            // Fake depth: walls cast a soft shadow onto the floor below (south) and right (east) of them, as if
+            // lit from the top left. Drawn after the floor quads in the same mesh, so they paint on top.
+            if (textured)
+            {
+                for (int i = 0; i < plan.Width; i++)
+                {
+                    for (int j = 0; j < plan.Height; j++)
+                    {
+                        if (plan.IsWall(i, j)) continue;
+                        var flags = plan.GetCell(i, j);
+                        Color c = (flags & CellFlags.Dark) != 0 ? dark : floor;
+                        c.a = 1f;
+                        var shade = c * ShadowStrength;
+                        shade.a = 1f;
+                        if (j + 1 < plan.Height && plan.IsWall(i, j + 1))
+                            AddGradient(fv, fc, fu, ft, i * s, (j + 1 - ShadowDepth) * s, s, ShadowDepth * s, c, shade, vertical: true);
+                        if (i > 0 && plan.IsWall(i - 1, j))
+                            AddGradient(fv, fc, fu, ft, i * s, j * s, ShadowDepth * s, s, shade, c, vertical: false);
+                    }
+                }
+            }
             Apply(_floorMesh, fv, fc, fu, ft);
             Apply(_wallMesh, wv, wc, wu, wt);
             BuildDecor(stage, zone);
         }
 
         public Color DecorTint = new Color(0.62f, 0.62f, 0.66f);
+        [Tooltip("Floor brightness right at a wall's edge, relative to open floor.")]
+        public float ShadowStrength = 0.55f;
+        [Tooltip("How far a wall's shadow reaches onto the floor, in cells.")]
+        public float ShadowDepth = 0.35f;
         public Color FloorTint = new Color(0.50f, 0.52f, 0.55f);
         public Color DarkTint = new Color(0.20f, 0.22f, 0.32f);
         public Color WallTint = new Color(0.22f, 0.25f, 0.30f);
@@ -138,6 +163,18 @@ namespace LowObservable.Unity.Escape
             c.Add(color); c.Add(color); c.Add(color); c.Add(color);
             // One texture tile per metre, continuous across cells (the texture wraps).
             u.Add(new Vector2(x, y)); u.Add(new Vector2(x + s, y)); u.Add(new Vector2(x + s, y + s)); u.Add(new Vector2(x, y + s));
+            t.Add(b); t.Add(b + 2); t.Add(b + 1);
+            t.Add(b); t.Add(b + 3); t.Add(b + 2);
+        }
+
+        /// <summary>A quad whose colour runs from <paramref name="from"/> to <paramref name="to"/> along y (vertical) or x.</summary>
+        private static void AddGradient(List<Vector3> v, List<Color> c, List<Vector2> u, List<int> t, float x, float y, float w, float h, Color from, Color to, bool vertical)
+        {
+            int b = v.Count;
+            v.Add(new Vector3(x, y)); v.Add(new Vector3(x + w, y)); v.Add(new Vector3(x + w, y + h)); v.Add(new Vector3(x, y + h));
+            if (vertical) { c.Add(from); c.Add(from); c.Add(to); c.Add(to); }
+            else { c.Add(from); c.Add(to); c.Add(to); c.Add(from); }
+            u.Add(new Vector2(x, y)); u.Add(new Vector2(x + w, y)); u.Add(new Vector2(x + w, y + h)); u.Add(new Vector2(x, y + h));
             t.Add(b); t.Add(b + 2); t.Add(b + 1);
             t.Add(b); t.Add(b + 3); t.Add(b + 2);
         }
