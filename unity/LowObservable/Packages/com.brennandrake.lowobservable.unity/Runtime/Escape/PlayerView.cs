@@ -17,6 +17,7 @@ namespace LowObservable.Unity.Escape
 
         private GameObject _body;
         private GameObject _heading;
+        private SpriteRenderer _sprite;
         private LineRenderer _aimLine;
         private LineRenderer _aimShape;
         private LineRenderer _mirrorPreview;
@@ -30,6 +31,15 @@ namespace LowObservable.Unity.Escape
             _body = ViewKit.CreateShape(transform, "Player", EscapePalette.Player, Size, EscapeLayers.Player);
             _body.transform.rotation = Quaternion.Euler(0, 0, 45f);
             _heading = ViewKit.CreateShape(transform, "Player heading", EscapePalette.Player, Size * 0.9f, EscapeLayers.Player, triangle: true);
+            var art = EscapeArt.Sprite("player");
+            if (art != null)
+            {
+                var go = new GameObject("Player sprite");
+                go.transform.SetParent(transform, false);
+                _sprite = go.AddComponent<SpriteRenderer>();
+                _sprite.sprite = art;
+                _sprite.sortingOrder = EscapeLayers.Player;
+            }
             _aimLine = ViewKit.CreateLine(transform, "Aim line", EscapePalette.AimOk, 0.03f, EscapeLayers.Aim);
             _aimShape = ViewKit.CreateLine(transform, "Aim target", EscapePalette.AimOk, 0.05f, EscapeLayers.Aim, true);
             _mirrorPreview = ViewKit.CreateLine(transform, "Mirror preview", EscapePalette.Mirror, 0.12f, EscapeLayers.Aim);
@@ -41,8 +51,9 @@ namespace LowObservable.Unity.Escape
         {
             var stage = Game.Stage;
             bool on = stage != null && Game.Screen != EscapeScreen.Menu;
-            _body.SetActive(on);
-            _heading.SetActive(on);
+            _body.SetActive(on && _sprite == null);
+            _heading.SetActive(on && _sprite == null);
+            if (_sprite != null) _sprite.enabled = on;
             if (!on)
             {
                 _aimLine.enabled = _aimShape.enabled = _mirrorPreview.enabled = _stamina.enabled = false;
@@ -61,7 +72,17 @@ namespace LowObservable.Unity.Escape
             float scale = stage.Hidden ? 0.6f : stage.Mode == MoveMode.Sneak ? 0.85f : 1f;
             _body.transform.position = p;
             _body.transform.localScale = new Vector3(scale, scale, 1f);
-            _heading.SetActive(!stage.Hidden);
+            if (_sprite != null)
+            {
+                // Kenney's sprite faces +X, which is heading 0. Hidden: small and see-through, inside the crate.
+                _sprite.transform.position = p;
+                _sprite.transform.rotation = UnityConvert.HeadingRotation(stage.PlayerHeading);
+                float size = 0.75f * scale;
+                _sprite.transform.localScale = new Vector3(size, size, 1f);
+                _sprite.color = flash ? EscapePalette.Alarm : stage.Hidden ? new Color(1f, 1f, 1f, 0.45f) : Color.white;
+                _body.SetActive(false);
+            }
+            _heading.SetActive(!stage.Hidden && _sprite == null);
             _heading.transform.position = p + (Vector3)(Vec2.FromAngle(stage.PlayerHeading) * (Size * 0.45)).ToVector2();
             _heading.transform.rotation = UnityConvert.HeadingRotation(stage.PlayerHeading);
             _heading.transform.localScale = new Vector3(0.5f, 0.5f, 1f);

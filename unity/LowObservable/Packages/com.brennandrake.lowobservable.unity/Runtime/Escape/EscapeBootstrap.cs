@@ -38,6 +38,7 @@ namespace LowObservable.Unity.Escape
             views.AddComponent<PlayerView>().Game = game;
             views.AddComponent<EscapeHud>().Game = game;
             views.AddComponent<EscapeMenus>().Game = game;
+            views.AddComponent<EscapeAudio>().Game = game;
 
             var cam = Camera.main;
             if (cam == null)

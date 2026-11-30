@@ -44,7 +44,7 @@ namespace LowObservable.Unity.Escape
         public static Color ZoneFloor(string zone)
         {
             string z = (zone ?? "").ToLowerInvariant();
-            if (z.Contains("office")) return new Color(0.36f, 0.34f, 0.30f);
+            if (z.Contains("office") || z.Contains("admin")) return new Color(0.36f, 0.34f, 0.30f);
             if (z.Contains("lab")) return new Color(0.38f, 0.42f, 0.44f);
             if (z.Contains("server")) return new Color(0.22f, 0.26f, 0.32f);
             return new Color(0.30f, 0.32f, 0.31f); // cell block concrete

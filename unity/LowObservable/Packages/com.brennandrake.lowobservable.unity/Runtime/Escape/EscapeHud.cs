@@ -136,7 +136,8 @@ namespace LowObservable.Unity.Escape
             else if (exposure > 0.5) { state = "IT KNOWS WHERE YOU ARE"; color = new Color(1f, 0.3f, 0.3f); }
             else if (exposure > 0.15) { state = "IT SUSPECTS YOU'RE CLOSE"; color = new Color(1f, 0.7f, 0.3f); }
             else { state = "IT'S LOOKING ELSEWHERE"; color = new Color(0.8f, 0.85f, 0.9f); }
-            GUILayout.Label($"<color=#{EscapeStyles.Hex(color)}><b>{state}</b></color>", _s.Label);
+            string alert = stage.OnAlert ? "  <color=#FF5050><b>ALERT</b></color> <color=#999>(sensors spot you {stage.Tuning.AlertSpotBoost:0.#}x faster)</color>" : "";
+            GUILayout.Label($"<color=#{EscapeStyles.Hex(color)}><b>{state}</b></color>{alert}", _s.Label);
             var r = GUILayoutUtility.GetRect(w - _s.Px(30), _s.Px(10));
             _s.Bar(r, (float)exposure, color);
             GUILayout.Label($"<color=#888>Belief on you {exposure:P0}.  Seen {stage.Detections}x, caught {stage.Captures}x.  Tab: spec sheet</color>", _s.Small);
