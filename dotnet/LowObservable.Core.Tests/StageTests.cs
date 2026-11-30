@@ -117,10 +117,71 @@ camera a dir=180 range=12 fov=60
         public void CameraSightingMovesTheTrackerAndHidingDoesNot()
         {
             var s = Make(Corridor);
-            Run(s, 0.5);
+            Run(s, 1.5); // long enough for the spotting meter to fill at this range
             Assert.True(s.Tracker.HasEstimate);
             Assert.True(Vec2.Distance(s.Tracker.BestGuess, s.Player) < 1.5);
             Assert.True(s.Detections > 0);
+        }
+
+        [Fact]
+        public void AGlanceShorterThanTheSpotTimeIsNotReported()
+        {
+            // Same corridor, but the camera needs longer than we stay in view: the meter rises past
+            // "suspicious", yet no sighting goes out and WARDEN's belief never moves.
+            var tuning = StageTuning.Default();
+            tuning.CameraSpotSeconds = 2.5;
+            var s = Make(Corridor, TrackerKind.LastKnown, tuning);
+            bool suspicious = false;
+            for (int i = 0; i < (int)(1.0 / Stage.Dt); i++)
+            {
+                s.Step(default);
+                foreach (var e in s.Events) suspicious |= e.Type == StageEventType.Suspicious;
+            }
+            Assert.Equal(0, s.Detections);
+            Assert.False(s.Tracker.HasEstimate);
+            Assert.True(suspicious);
+        }
+
+        [Fact]
+        public void SpottingFillsFasterUpCloseAndOnAlert()
+        {
+            // One second of the same view: the meter at 10 m fills far slower than at 2 m.
+            static double Fill(string map, bool alert)
+            {
+                var tuning = StageTuning.Default();
+                tuning.CameraSpotSeconds = 4;
+                tuning.AlertSeconds = alert ? 1e9 : 0;
+                var s = Make(map, TrackerKind.LastKnown, tuning);
+                Run(s, 1.0);
+                return s.Cameras[0].Spotting;
+            }
+            const string far = "map:\n##############\n#S..........a#\n#X...........#\n##############\nentities:\ncamera a dir=180 range=12 fov=60\n";
+            const string near = "map:\n##############\n#S.a.........#\n#X...........#\n##############\nentities:\ncamera a dir=180 range=12 fov=60\n";
+            double farFill = Fill(far, false);
+            double nearFill = Fill(near, false);
+            Assert.True(nearFill > 2 * farFill, $"near {nearFill} far {farFill}");
+            Assert.True(Fill(far, true) > 1.5 * farFill);
+        }
+
+        [Fact]
+        public void AHalfSeenGuardStopsAndStares()
+        {
+            // The guard walks toward the player; with a slow spot time it notices, stops, and does not report.
+            var tuning = StageTuning.Default();
+            tuning.GuardSpotSeconds = 3;
+            var s = Make(@"
+map:
+####################
+#S.a......G.....b.X#
+####################
+entities:
+guard G route=ab speed=1
+", TrackerKind.LastKnown, tuning);
+            Run(s, 3.0);
+            var u = s.Units[0];
+            Assert.True(u.Spotting >= tuning.SuspiciousAt, $"spotting {u.Spotting}");
+            Assert.True(u.SuspiciousTimer > 0);
+            Assert.Equal(0, s.Detections);
         }
 
         [Fact]
@@ -148,7 +209,8 @@ camera a dir=180 range=16 fov=10
             var mirrorAt = new Vec2(player.X, 2.5);
             s.Step(new StageInput { UsePressed = true, Tool = ToolKind.Mirror, Aim = mirrorAt, MirrorAngle = -Math.PI / 4 });
             Assert.Single(s.Mirrors);
-            Run(s, 0.5);
+            Run(s, 2.5); // a sneaking reflection at 13 m takes a while to spot
+
             Assert.Contains(ExploitId.MirrorSighting, s.Exploits.Found);
             // Reported far from the player, roughly on the camera's line of sight (y ≈ 2.5).
             Assert.True(Vec2.Distance(s.Tracker.BestGuess, s.Player) > 1.5);

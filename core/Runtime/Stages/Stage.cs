@@ -885,6 +885,36 @@ namespace LowObservable.Core.Stages
                     if (!Plan.IsWall(i, j) && fp.Covers(Plan.CellCenter(i, j))) _clearedTime[i * Plan.Height + j] = Time;
         }
 
+        /// <summary>True while WARDEN is on alert: a detection within <see cref="StageTuning.AlertSeconds"/>.</summary>
+        public bool OnAlert => Time - LastDetectedTime < Tuning.AlertSeconds;
+
+        /// <summary>
+        /// Advances one sensor's spotting meter by one check of length <paramref name="period"/> and returns true
+        /// when the sensor has recognised the player (meter full and the player in view).
+        ///   rate = near · mode · alert / spotSeconds, near = 1 + (SpotNearBoost - 1)(1 - d / range)
+        /// so a guard at arm's length recognises you about four times faster than one at the edge of its
+        /// cone, sneaking slows it and running speeds it up. Out of view the meter drains linearly.
+        /// </summary>
+        private bool Spot(ref double spotting, bool sees, Vec2 origin, Vec2 seenAt, double range, double spotSeconds, double period, int index, string kind)
+        {
+            var t = Tuning;
+            if (!sees)
+            {
+                spotting = System.Math.Max(0, spotting - t.SpotDecayPerSecond * period);
+                return false;
+            }
+            if (spotSeconds <= 0) { spotting = 1; return true; }
+            double d = System.Math.Min(Vec2.Distance(origin, seenAt), range);
+            double near = 1 + (t.SpotNearBoost - 1) * (1 - d / System.Math.Max(range, 1e-6));
+            double mode = Mode == MoveMode.Sneak ? t.SpotSneakFactor : Mode == MoveMode.Run ? t.SpotRunFactor : 1;
+            double alert = OnAlert ? t.AlertSpotBoost : 1;
+            double before = spotting;
+            spotting = System.Math.Min(1, spotting + period * near * mode * alert / spotSeconds);
+            if (before < t.SuspiciousAt && spotting >= t.SuspiciousAt && spotting < 1)
+                Emit(StageEventType.Suspicious, origin, kind == "unit" ? "HUH?" : null, index, 0, kind);
+            return spotting >= 1;
+        }
+
         private void Detected()
         {
             Detections++;
@@ -985,7 +1015,13 @@ namespace LowObservable.Core.Stages
                 var naive = NaiveCoverage(cam.Position, cam.Heading, cam.FieldOfView, cam.Range);
                 bool wouldSeeDirect = !Hidden && naive(Player) && !blocked;
                 Exploits.OnCameraCheck(cam.Jammed, wouldSeeDirect, blocked, naive(Player));
-                if (cam.Jammed) continue;
+                if (cam.Jammed) { cam.Spotting = 0; continue; }
+                if (sees && !Spot(ref cam.Spotting, true, cam.Position, apparent, cam.Range, t.CameraSpotSeconds, t.CameraPeriod, cam.Index, "camera"))
+                {
+                    // Seen but not yet recognised: no report either way this check. Skipping the negative
+                    // update too matters, or the half-noticing camera would tell WARDEN "nobody here".
+                    continue;
+                }
                 if (sees)
                 {
                     cam.SinceAlarm = 0;
@@ -996,6 +1032,7 @@ namespace LowObservable.Core.Stages
                 }
                 else
                 {
+                    Spot(ref cam.Spotting, false, cam.Position, Player, cam.Range, t.CameraSpotSeconds, t.CameraPeriod, cam.Index, "camera");
                     ReportMiss(cam.Position, cam.Range, naive);
                 }
             }
@@ -1113,8 +1150,20 @@ namespace LowObservable.Core.Stages
             {
                 u.VisionTimer = t.GuardVisionPeriod;
                 bool sees = Sees(u.Pose.Position, u.LookHeading, t.GuardFieldOfView, t.GuardVisionRange, out var apparent, out bool viaMirror, out _);
-                u.SawPlayerLastCheck = sees;
-                if (sees)
+                if (u.Mode == GuardMode.Chase && sees) u.Spotting = 1; // already locked on
+                bool recognised = Spot(ref u.Spotting, sees, u.Pose.Position, apparent, t.GuardVisionRange, t.GuardSpotSeconds, t.GuardVisionPeriod, u.Index, "unit");
+                u.SawPlayerLastCheck = sees && recognised;
+                if (sees && !recognised)
+                {
+                    // Half-noticed: the guard stops to stare at what it glimpsed. No report and no negative
+                    // information yet, so WARDEN's belief doesn't move until the meter fills.
+                    if (u.Spotting >= t.SuspiciousAt)
+                    {
+                        u.SuspiciousTimer = t.GuardVisionPeriod * 1.5;
+                        u.SuspiciousAt = apparent;
+                    }
+                }
+                else if (sees)
                 {
                     if (u.Mode != GuardMode.Chase) Bark(u, "VISUAL CONTACT.");
                     u.Mode = GuardMode.Chase;
@@ -1133,6 +1182,7 @@ namespace LowObservable.Core.Stages
                 }
             }
 
+            u.SuspiciousTimer -= Dt;
             double speed;
             switch (u.Mode)
             {
@@ -1195,7 +1245,8 @@ namespace LowObservable.Core.Stages
                     break;
             }
 
-            Move(u, speed * u.SpeedScale);
+            bool staring = u.SuspiciousTimer > 0 && u.Mode != GuardMode.Chase;
+            Move(u, staring ? 0 : speed * u.SpeedScale);
 
             if (!Hidden && Vec2.Distance(u.Pose.Position, Player) <= t.CaptureRadius) Capture(u);
         }
@@ -1270,7 +1321,12 @@ namespace LowObservable.Core.Stages
             }
             u.Pose = new Pose2(pos, Angle.Wrap(heading));
 
-            if (u.Mode == GuardMode.Search || u.Mode == GuardMode.CheckLocker && speed == 0)
+            if (u.SuspiciousTimer > 0 && u.Mode != GuardMode.Chase)
+            {
+                var toGlimpse = u.SuspiciousAt - u.Pose.Position;
+                if (toGlimpse.LengthSquared > 0.01) u.LookHeading = toGlimpse.Angle;
+            }
+            else if (u.Mode == GuardMode.Search || u.Mode == GuardMode.CheckLocker && speed == 0)
             {
                 u.ScanPhase += Dt * 1.6;
                 u.LookHeading = Angle.Wrap(u.Pose.Theta + 1.3 * System.Math.Sin(u.ScanPhase));

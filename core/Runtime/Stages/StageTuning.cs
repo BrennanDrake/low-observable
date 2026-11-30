@@ -81,6 +81,30 @@ namespace LowObservable.Core.Stages
         public double RoombaCooldown = 3.0;
         public double LaserSigma = 0.3;
 
+        // ---------------------------------------------------------------- Spotting
+        // A camera or guard that can see you doesn't report you at once: a spotting meter fills first, and
+        // the sighting goes out only when it is full. Breaking line of sight in time is the classic stealth
+        // save, and it keeps one careless glance from ending a run. Set a *SpotSeconds to 0 for instant reports.
+
+        /// <summary>Seconds a camera needs to see the player at the edge of its range before it reports.</summary>
+        public double CameraSpotSeconds = 0.8;
+        /// <summary>Seconds a patrol unit needs to recognise the player at the edge of its vision range.</summary>
+        public double GuardSpotSeconds = 0.6;
+        /// <summary>Spotting fills this many times faster at point-blank range than at the edge (linear in between).</summary>
+        public double SpotNearBoost = 4.0;
+        /// <summary>Spotting rate multiplier while sneaking (a still, low silhouette).</summary>
+        public double SpotSneakFactor = 0.6;
+        /// <summary>Spotting rate multiplier while running.</summary>
+        public double SpotRunFactor = 1.6;
+        /// <summary>For this many seconds after any detection, WARDEN is on alert ...</summary>
+        public double AlertSeconds = 10.0;
+        /// <summary>... and every sensor spots this many times faster.</summary>
+        public double AlertSpotBoost = 2.0;
+        /// <summary>Spotting drains at this rate (per second) while the sensor can't see the player.</summary>
+        public double SpotDecayPerSecond = 0.6;
+        /// <summary>Spotting level at which a sensor visibly notices something (the "?" cue).</summary>
+        public double SuspiciousAt = 0.35;
+
         // ---------------------------------------------------------------- Patrol units
         public double PatrolSpeed = 1.6;
         public double InvestigateSpeed = 2.6;

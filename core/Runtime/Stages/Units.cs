@@ -21,6 +21,8 @@ namespace LowObservable.Core.Stages
         public double CheckTimer;
         /// <summary>Seconds since this camera last saw the player (for the red blink).</summary>
         public double SinceAlarm = 999;
+        /// <summary>How far this camera is toward reporting the player, 0 to 1 (see <see cref="StageTuning.CameraSpotSeconds"/>).</summary>
+        public double Spotting;
         public bool Jammed;
 
         public void Update(double time)
@@ -101,6 +103,12 @@ namespace LowObservable.Core.Stages
         /// <summary>What WARDEN's last dispatch was based on (for the exploit journal).</summary>
         public ReportOrigin AssignedOrigin;
         public bool SawPlayerLastCheck;
+        /// <summary>How far this unit is toward recognising the player, 0 to 1 (see <see cref="StageTuning.GuardSpotSeconds"/>).</summary>
+        public double Spotting;
+        /// <summary>Seconds left staring at something half-seen (the guard stops and turns toward it).</summary>
+        public double SuspiciousTimer;
+        /// <summary>Where the half-seen thing was.</summary>
+        public Vec2 SuspiciousAt;
     }
 
     /// <summary>A janitorial roomba. Harmless, but reports anything it bumps into.</summary>

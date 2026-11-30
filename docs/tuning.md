@@ -184,6 +184,21 @@ only `WallMuffling` (0.45) of that when there is no line of sight.
 | `LaserSigma` | 0.3 m | Tripwire fix noise |
 | `SensorOutlierWeight` | 0.01 | How much any honest report allows for being wrong |
 
+### Spotting
+
+Cameras and guards don't report you the instant you enter their cone. Each has a spotting meter that
+fills while it can see you and drains when it can't; the sighting goes out only when the meter is full.
+A half-full meter is drawn as an arc over the sensor, and a half-noticing guard stops and stares.
+
+| Field | Default | Effect on play |
+|---|---|---|
+| `CameraSpotSeconds` / `GuardSpotSeconds` | 0.8 / 0.6 s | Time to recognise you at the edge of range, walking, no alert. 0 makes reports instant (the old behaviour) |
+| `SpotNearBoost` | 4 | Point-blank spotting is this many times faster than at the edge (linear in distance) |
+| `SpotSneakFactor` / `SpotRunFactor` | 0.6 / 1.6 | Sneaking buys time in a cone; running costs it |
+| `AlertSeconds` / `AlertSpotBoost` | 10 s / 2 | After any detection WARDEN is on alert for this long, and every sensor spots this much faster. The HUD shows ALERT and the music speeds up |
+| `SpotDecayPerSecond` | 0.6 /s | How fast a meter drains out of view |
+| `SuspiciousAt` | 0.35 | Meter level that triggers the "?" cue and a guard's stare |
+
 ### Units and dispatch
 
 | Field | Default | Effect on play |
