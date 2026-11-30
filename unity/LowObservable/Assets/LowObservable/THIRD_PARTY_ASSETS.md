@@ -24,5 +24,7 @@ from the build machine. The originals are the same packs on kenney.nl.
 | `Audio/pickup.ogg`, `keycard.ogg`, `mirror.ogg`, `forge.ogg`, `lights.ogg`, `exploit.ogg`, `note.ogg` | Interface Sounds | `pluck_001`, `select_002`, `glass_001`, `glitch_001`, `switch_002`, `maximize_006`, `scroll_001` |
 | `Audio/music_cellblock.ogg`, `music_offices.ogg`, `music_labs.ogg` | Music Loops | `Loops/Infinite Descent.ogg`, `Loops/Mission Plausible.ogg`, `Loops/Space Cadet.ogg` |
 
+Recreate them all with `python3 scripts/pc/fetch_assets.py` (needs git and Pillow).
+
 To swap an asset, keep the file name (the code loads by name through `Resources.Load`) and update this table.
 Anything added later must be CC0 or similarly permissive, with its source and license recorded here.
