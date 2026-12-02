@@ -25,7 +25,6 @@ DEFAULT_OUT = ROOT / "unity/LowObservable/Assets/LowObservable/Resources/LowObse
 
 TS = "kenney/2D assets/Topdown Shooter"
 SPRITES = {
-    "player": f"{TS}/PNG/Man Red/manRed_stand.png",
     "guard": f"{TS}/PNG/Robot 2/robot2_hold.png",
     "hunter": f"{TS}/PNG/Robot 1/robot1_hold.png",
 }
@@ -90,6 +89,52 @@ SOUNDS = {
 }
 
 
+def draw_player():
+    """C-7 in an orange jumpsuit, from above, facing +X. Our own art (CC0), drawn at 4x and
+    downsampled so it stays crisp in game. Replaced Kenney's 33 px manRed, which blurred."""
+    from PIL import Image, ImageDraw
+
+    S = 4  # supersample
+    W, H = 96, 112
+
+    im = Image.new("RGBA", (W * S, H * S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+
+    def ell(cx, cy, rx, ry, fill, outline=None, w=0):
+        d.ellipse(
+            [(cx - rx) * S, (cy - ry) * S, (cx + rx) * S, (cy + ry) * S],
+            fill=fill,
+            outline=outline,
+            width=w * S,
+        )
+
+    cx, cy = 44, H / 2
+    ink = (52, 36, 28, 255)
+    suit, suit_dark, suit_hi = (236, 112, 32, 255), (196, 82, 18, 255), (250, 150, 70, 255)
+    skin, hair = (241, 196, 152, 255), (70, 52, 40, 255)
+    ell(cx + 2, cy + 3, 30, 46, (0, 0, 0, 40))  # soft drop shadow
+    ell(cx, cy, 22, 40, suit, ink, 3)  # shoulders / jumpsuit
+    ell(cx - 7, cy, 9, 26, suit_hi)  # light on the back
+    for side in (-1, 1):  # arms reaching forward (+X)
+        y = cy + side * 30
+        d.rounded_rectangle(
+            [(cx - 4) * S, (y - 8) * S, (cx + 22) * S, (y + 8) * S],
+            radius=8 * S,
+            fill=suit_dark,
+            outline=ink,
+            width=2 * S,
+        )
+        ell(cx + 26, y - side * 3, 8, 8, skin, ink, 2)  # hands
+    d.rounded_rectangle(
+        [(cx - 19) * S, (cy - 9) * S, (cx - 13) * S, (cy + 9) * S],
+        radius=2 * S,
+        fill=(250, 240, 225, 255),
+    )  # number patch
+    ell(cx + 4, cy, 17, 17, skin, ink, 3)  # head
+    ell(cx - 2, cy, 14, 15, hair)  # short hair, from above
+    return im.resize((W, H), Image.LANCZOS)
+
+
 def git(*args: str, cwd: Path) -> None:
     subprocess.run(["git", *args], cwd=cwd, check=True)
 
@@ -112,6 +157,7 @@ def main() -> None:
 
         (out / "Art").mkdir(parents=True, exist_ok=True)
         (out / "Audio").mkdir(parents=True, exist_ok=True)
+        draw_player().save(out / "Art" / "player.png")
         for name, path in SPRITES.items():
             shutil.copyfile(src / path, out / "Art" / f"{name}.png")
         sheet = Image.open(src / TS / "Tilesheet/tilesheet_complete.png").convert("RGBA")
@@ -121,7 +167,7 @@ def main() -> None:
             )
         for name, path in SOUNDS.items():
             shutil.copyfile(src / path, out / "Audio" / f"{name}.ogg")
-    print(f"[assets] {len(SPRITES) + len(TILES)} images and {len(SOUNDS)} sounds in {out}")
+    print(f"[assets] {len(SPRITES) + len(TILES) + 1} images and {len(SOUNDS)} sounds in {out}")
 
 
 if __name__ == "__main__":

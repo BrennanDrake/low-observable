@@ -11,7 +11,6 @@ from the build machine. The originals are the same packs on kenney.nl.
 
 | Our file(s) | Kenney pack | Original file |
 |---|---|---|
-| `Art/player.png` | Topdown Shooter | `PNG/Man Red/manRed_stand.png` |
 | `Art/guard.png` | Topdown Shooter | `PNG/Robot 2/robot2_hold.png` |
 | `Art/hunter.png` | Topdown Shooter | `PNG/Robot 1/robot1_hold.png` |
 | `Art/floor_cellblock.png`, `floor_offices.png`, `floor_labs.png`, `wall.png` | Topdown Shooter | 64 px tiles cut from `Tilesheet/tilesheet_complete.png` (columns,rows 6,0 / 14,1 / 11,0 / 0,10) |
@@ -28,6 +27,8 @@ from the build machine. The originals are the same packs on kenney.nl.
 | `Audio/music_alert.ogg`, `music_alert_labs.ogg` | Music Loops | `Loops/Drumming Sticks.ogg`, `Loops/Alpha Dance.ogg` |
 
 Recreate them all with `python3 scripts/pc/fetch_assets.py` (needs git and Pillow).
+
+`Art/player.png` (C-7 in the jumpsuit) is original art drawn by `draw_player()` in that script, released CC0.
 
 To swap an asset, keep the file name (the code loads by name through `Resources.Load`) and update this table.
 Anything added later must be CC0 or similarly permissive, with its source and license recorded here.

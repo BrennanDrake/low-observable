@@ -54,14 +54,14 @@ namespace LowObservable.Unity.Escape
             GUILayout.BeginArea(area);
             GUILayout.BeginVertical(_s.Panel);
             GUILayout.Label("LOW OBSERVABLE", _s.Title);
-            GUILayout.Label("<color=#999>Halvorsen Correctional & Research. You always know where you are. WARDEN never does.</color>", _s.Center);
+            GUILayout.Label("<color=#8A93A6>Halvorsen Correctional & Research. You always know where you are. WARDEN never does.</color>", _s.Center);
             GUILayout.Space(_s.Px(8));
             GUILayout.BeginHorizontal();
             TabButton(Tab.Levels, "Escape");
             TabButton(Tab.Journal, $"Exploit journal ({Game.Progress.Exploits.Count}/{Exploits.All.Length})");
             TabButton(Tab.Codex, "WARDEN codex");
             TabButton(Tab.Settings, "Save");
-            if (GUILayout.Button("<color=#AAA>Quit</color>", _s.Button, GUILayout.ExpandWidth(false))) Game.QuitGame();
+            if (GUILayout.Button("<color=#8A93A6>Quit</color>", _s.Button, GUILayout.ExpandWidth(false))) Game.QuitGame();
             GUILayout.EndHorizontal();
             GUILayout.Space(_s.Px(6));
             _scroll = GUILayout.BeginScrollView(_scroll);
@@ -79,7 +79,7 @@ namespace LowObservable.Unity.Escape
 
         private void TabButton(Tab tab, string label)
         {
-            if (GUILayout.Button(_tab == tab ? $"<b>{label}</b>" : $"<color=#AAA>{label}</color>", _tab == tab ? _s.Selected : _s.Button))
+            if (GUILayout.Button(_tab == tab ? $"<b>{label}</b>" : $"<color=#8A93A6>{label}</color>", _tab == tab ? _s.Selected : _s.Button))
             {
                 _tab = tab;
                 _scroll = Vector2.zero;
@@ -101,12 +101,12 @@ namespace LowObservable.Unity.Escape
                 bool unlocked = Game.IsUnlocked(level.Id);
                 var rec = progress.Record(level.Id);
                 string tracker = progress.TrackersMet.Contains(level.Tracker) || unlocked ? EscapeStyles.TrackerShort(level.Tracker) : "???";
-                string marks = rec != null ? EscapeStyles.Marks(rec.Escaped, rec.Undetected, rec.Untouched) + $"  <color=#888>best {EscapeStyles.FormatTime(rec.BestTime)}</color>" : "";
+                string marks = rec != null ? EscapeStyles.Marks(rec.Escaped, rec.Undetected, rec.Untouched) + $"  <color=#8A93A6>best {EscapeStyles.FormatTime(rec.BestTime)}</color>" : "";
                 GUILayout.BeginHorizontal();
                 GUI.enabled = unlocked;
                 string label = unlocked
-                    ? $"<b>{level.Number}. {level.Title}</b>   <color=#FF7080>{tracker}</color>\n<size={_s.Px(12)}>{marks}</size>"
-                    : $"<color=#666>{level.Number}. Locked</color>";
+                    ? $"<b>{level.Number}. {level.Title}</b>   <color=#FF5A5F>{tracker}</color>\n<size={_s.Px(12)}>{marks}</size>"
+                    : $"<color=#5A6273>{level.Number}. Locked</color>";
                 if (GUILayout.Button(label, _s.Button, GUILayout.MinHeight(_s.Px(48)))) Game.Begin(level.Id);
                 GUI.enabled = true;
                 GUILayout.EndHorizontal();
@@ -115,7 +115,7 @@ namespace LowObservable.Unity.Escape
                 if (rec != null && rec.Escaped && progress.TrackersMet.Count > 1)
                 {
                     GUILayout.BeginHorizontal();
-                    GUILayout.Label("<color=#888>   Replay against:</color>", _s.Small, GUILayout.Width(_s.Px(130)));
+                    GUILayout.Label("<color=#8A93A6>   Replay against:</color>", _s.Small, GUILayout.Width(_s.Px(130)));
                     foreach (TrackerKind kind in System.Enum.GetValues(typeof(TrackerKind)))
                     {
                         if (kind == level.Tracker || !progress.TrackersMet.Contains(kind)) continue;
@@ -126,7 +126,7 @@ namespace LowObservable.Unity.Escape
                 }
             }
             GUILayout.Space(_s.Px(10));
-            GUILayout.Label("<color=#888>Planned after the labs: the server hall, where WARDEN runs ATLAS (SLAM) and maps the building while it hunts you.</color>", _s.Small);
+            GUILayout.Label("<color=#8A93A6>Planned after the labs: the server hall, where WARDEN runs ATLAS (SLAM) and maps the building while it hunts you.</color>", _s.Small);
         }
 
         private void DrawJournal()
@@ -136,7 +136,7 @@ namespace LowObservable.Unity.Escape
             {
                 GUILayout.Space(_s.Px(8));
                 bool met = Game.Progress.TrackersMet.Contains(kind);
-                GUILayout.Label(met ? $"<color=#FF7080><b>{EscapeStyles.TrackerShort(kind)}</b></color>  <color=#888>{TrackerSpecs.For(kind).AlgorithmName}</color>" : "<color=#666><b>Unknown model</b></color>", _s.Heading);
+                GUILayout.Label(met ? $"<color=#FF5A5F><b>{EscapeStyles.TrackerShort(kind)}</b></color>  <color=#8A93A6>{TrackerSpecs.For(kind).AlgorithmName}</color>" : "<color=#5A6273><b>Unknown model</b></color>", _s.Heading);
                 foreach (var info in Exploits.ForTracker(kind)) JournalEntry(info);
             }
             var general = new List<ExploitInfo>();
@@ -161,7 +161,7 @@ namespace LowObservable.Unity.Escape
             }
             else
             {
-                GUILayout.Label("<color=#666>?  Undiscovered</color>", _s.Label);
+                GUILayout.Label("<color=#5A6273>?  Undiscovered</color>", _s.Label);
             }
             GUILayout.EndVertical();
         }
@@ -174,7 +174,7 @@ namespace LowObservable.Unity.Escape
                 GUILayout.Space(_s.Px(8));
                 GUILayout.BeginVertical(_s.Box);
                 if (Game.Progress.TrackersMet.Contains(kind)) EscapeHud.DrawSpecBody(_s, TrackerSpecs.For(kind), Game);
-                else GUILayout.Label("<color=#666><b>Classified.</b> You haven't faced this model yet.</color>", _s.Label);
+                else GUILayout.Label("<color=#5A6273><b>Classified.</b> You haven't faced this model yet.</color>", _s.Label);
                 GUILayout.EndVertical();
             }
         }
@@ -194,7 +194,7 @@ namespace LowObservable.Unity.Escape
             }
             else
             {
-                GUILayout.Label("<color=#FF8080>Erase all progress? This can't be undone.</color>", _s.Label);
+                GUILayout.Label("<color=#FF5A5F>Erase all progress? This can't be undone.</color>", _s.Label);
                 GUILayout.BeginHorizontal();
                 if (GUILayout.Button("Erase", _s.Button, GUILayout.Width(_s.Px(140)))) { Game.ResetProgress(); _confirmReset = false; }
                 if (GUILayout.Button("Keep it", _s.Button, GUILayout.Width(_s.Px(140)))) _confirmReset = false;
@@ -219,20 +219,20 @@ namespace LowObservable.Unity.Escape
 
             GUILayout.BeginArea(CenterRect(720, 800));
             GUILayout.BeginVertical(_s.Panel);
-            GUILayout.Label($"<color=#888>{def.Zone.ToUpperInvariant()}</color>", _s.Center);
+            GUILayout.Label($"<color=#8A93A6>{def.Zone.ToUpperInvariant()}</color>", _s.Center);
             GUILayout.Label($"{(level != null ? level.Number + ". " : "")}{def.Title}", _s.Title);
             if (!string.IsNullOrEmpty(def.Banner)) GUILayout.Label($"<i>{def.Banner}</i>", _s.Center);
             GUILayout.Space(_s.Px(10));
-            if (Game.IsSandboxRun) GUILayout.Label("<color=#FFD060><b>SANDBOX REPLAY.</b> Same room, different algorithm. Marks aren't recorded; new exploits still go in the journal.</color>", _s.Label);
-            else if (firstTime) GUILayout.Label("<color=#FF7080><b>WARDEN HAS BEEN UPGRADED.</b> New model below. The tricks that worked before may not.</color>", _s.Label);
+            if (Game.IsSandboxRun) GUILayout.Label("<color=#FFB86B><b>SANDBOX REPLAY.</b> Same room, different algorithm. Marks aren't recorded; new exploits still go in the journal.</color>", _s.Label);
+            else if (firstTime) GUILayout.Label("<color=#FF5A5F><b>WARDEN HAS BEEN UPGRADED.</b> New model below. The tricks that worked before may not.</color>", _s.Label);
             GUILayout.BeginVertical(_s.Box);
             EscapeHud.DrawSpecBody(_s, spec, Game);
             GUILayout.EndVertical();
             GUILayout.Space(_s.Px(8));
             var tools = new List<string>();
             foreach (var t in ToolInfo.All) if (t != ToolKind.Throw && Game.Progress.Tools.Contains(t)) tools.Add(ToolInfo.Name(t));
-            GUILayout.Label($"<b>You carry:</b> {(tools.Count == 0 ? "your hands" : string.Join(", ", tools))}.  <color=#888>Par {EscapeStyles.FormatTime(def.Par)}</color>", _s.Label);
-            GUILayout.Label("<color=#999>WASD move, Shift run, Ctrl sneak, E interact, 1-5 tools, click to use, Tab spec sheet, M map, R restart, Esc pause.</color>", _s.Small);
+            GUILayout.Label($"<b>You carry:</b> {(tools.Count == 0 ? "your hands" : string.Join(", ", tools))}.  <color=#8A93A6>Par {EscapeStyles.FormatTime(def.Par)}</color>", _s.Label);
+            GUILayout.Label("<color=#8A93A6>WASD move, Shift run, Ctrl sneak, E interact, 1-5 tools, click to use, Tab spec sheet, M map, R restart, Esc pause.</color>", _s.Small);
             GUILayout.Space(_s.Px(8));
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("<b>Start</b>  (Enter)", _s.Button, GUILayout.MinHeight(_s.Px(40)))) Game.Play();
@@ -268,10 +268,10 @@ namespace LowObservable.Unity.Escape
             GUILayout.BeginArea(CenterRect(720, 820));
             GUILayout.BeginVertical(_s.Panel);
             GUILayout.Label("ESCAPED", _s.Title);
-            GUILayout.Label($"{def.Title}  <color=#888>{EscapeStyles.FormatTime(r.Time)} (par {EscapeStyles.FormatTime(def.Par)})</color>", _s.Center);
+            GUILayout.Label($"{def.Title}  <color=#8A93A6>{EscapeStyles.FormatTime(r.Time)} (par {EscapeStyles.FormatTime(def.Par)})</color>", _s.Center);
             GUILayout.Space(_s.Px(6));
             GUILayout.Label(EscapeStyles.Marks(true, r.Undetected, r.Untouched), _s.Center);
-            GUILayout.Label($"<color=#999>Seen {r.Detections}x, caught {r.Captures}x, average belief on you {r.AverageExposure:P0}. Notes read: {r.NotesRead.Count} of {Game.Stage.Notes.Count}.</color>", _s.Center);
+            GUILayout.Label($"<color=#8A93A6>Seen {r.Detections}x, caught {r.Captures}x, average belief on you {r.AverageExposure:P0}. Notes read: {r.NotesRead.Count} of {Game.Stage.Notes.Count}.</color>", _s.Center);
             GUILayout.Space(_s.Px(10));
             if (Game.LastNewExploits.Count > 0)
             {
@@ -291,7 +291,7 @@ namespace LowObservable.Unity.Escape
                 int found = Game.Progress.ExploitsFound(Game.ActiveTracker), total = 0;
                 foreach (var _ in Exploits.ForTracker(Game.ActiveTracker)) total++;
                 if (found < total)
-                    GUILayout.Label($"<color=#999>{EscapeStyles.TrackerShort(Game.ActiveTracker)} still has {total - found} weakness{(total - found == 1 ? "" : "es")} you haven't found. Its spec sheet is a good place to look.</color>", _s.Label);
+                    GUILayout.Label($"<color=#8A93A6>{EscapeStyles.TrackerShort(Game.ActiveTracker)} still has {total - found} weakness{(total - found == 1 ? "" : "es")} you haven't found. Its spec sheet is a good place to look.</color>", _s.Label);
             }
             if (r.ToolsFound.Count > 0)
             {
@@ -309,7 +309,7 @@ namespace LowObservable.Unity.Escape
             GUILayout.EndHorizontal();
             if (!hasNext)
             {
-                GUILayout.Label("<color=#FFD060>That's the end of the MVP campaign. The server hall, and ATLAS, are next.</color>", _s.Center);
+                GUILayout.Label("<color=#FFB86B>That's the end of the MVP campaign. The server hall, and ATLAS, are next.</color>", _s.Center);
             }
             GUILayout.EndVertical();
             GUILayout.EndArea();

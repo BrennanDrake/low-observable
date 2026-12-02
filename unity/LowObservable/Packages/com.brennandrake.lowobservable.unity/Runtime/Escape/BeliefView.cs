@@ -22,6 +22,9 @@ namespace LowObservable.Unity.Escape
         public EscapeGame Game;
         [Tooltip("Heat map opacity at the hottest cell.")]
         [Range(0f, 1f)] public float HeatAlpha = 0.75f;
+        public Color HeatLow = new Color(0.55f, 0.05f, 0.1f);
+        public Color HeatMid = new Color(1f, 0.25f, 0.2f);
+        public Color HeatHigh = new Color(1f, 0.85f, 0.6f);
         public float ParticleSize = 0.17f;
         [Tooltip("KESTREL's estimated path: forecast ellipses this many seconds ahead.")]
         public float[] ForecastSeconds = { 1f, 2f };
@@ -222,7 +225,9 @@ namespace LowObservable.Unity.Escape
         private void BuildHeat(OccupancyGridTracker g, Stage stage)
         {
             if (_heat != null) Destroy(_heat);
-            _heat = new Texture2D(g.Width, g.Height, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+            // Bilinear: the grid reads as a smooth heat haze instead of hard squares. Cells are 1 m, so the blur
+            // never spans more than a cell.
+            _heat = new Texture2D(g.Width, g.Height, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
             _heatPixels = new Color32[g.Width * g.Height];
             if (_heatQuad == null)
             {
@@ -247,14 +252,16 @@ namespace LowObservable.Unity.Escape
             if (_heatQuad != null) _heatQuad.SetActive(g != null);
             if (g == null || _heat == null) return;
             double max = System.Math.Max(g.MaxProbability, 1e-9);
-            var c = (Color32)EscapePalette.Belief;
             for (int j = 0; j < g.Height; j++)
             {
                 for (int i = 0; i < g.Width; i++)
                 {
-                    // Square root so faint, wide belief stays visible next to a sharp peak.
-                    double v = System.Math.Sqrt(g.Probability(i, j) / max);
-                    c.a = (byte)(255 * HeatAlpha * v);
+                    // Square root so faint, wide belief stays visible next to a sharp peak. A heat ramp (deep red,
+                    // through orange, to near white at the peak) so the hottest cell, where WARDEN will send a
+                    // unit, stands out from merely warm ones.
+                    float v = (float)System.Math.Sqrt(g.Probability(i, j) / max);
+                    Color c = v < 0.6f ? Color.Lerp(HeatLow, HeatMid, v / 0.6f) : Color.Lerp(HeatMid, HeatHigh, (v - 0.6f) / 0.4f);
+                    c.a = HeatAlpha * v;
                     _heatPixels[j * g.Width + i] = c;
                 }
             }
