@@ -160,5 +160,26 @@ map:
             Assert.True(p.MassWithin(forged, 3.0) > 0.7, $"near forged: {p.MassWithin(forged, 3.0)}");
             Assert.True(p.MassWithin(truth, 2.5) < 0.02, $"near truth: {p.MassWithin(truth, 2.5)}");
         }
+        [Fact]
+        public void KalmanForecastMovesAlongTheVelocityGrowsAndChangesNothing()
+        {
+            // A target reported walking east at 1 m/s: the forecast mean lies east of the current one, the
+            // forecast ellipse is wider, and the filter's own state is untouched.
+            var k = new KalmanTracker(new Vec2(10, 5), 10);
+            for (int t = 0; t <= 10; t++)
+            {
+                k.Predict(0.5);
+                k.ReportFix(new Vec2(2 + 0.5 * t, 5), 0.3, 0.01);
+            }
+            var mean = k.Mean;
+            var now = k.Ellipse;
+            var ahead = k.Forecast(2.0);
+            Assert.True(ahead.Center.X > mean.X + 0.8, $"forecast {ahead.Center} vs mean {mean}");
+            Assert.True(System.Math.Abs(ahead.Center.Y - mean.Y) < 0.3);
+            Assert.True(ahead.SemiMajor > now.SemiMajor);
+            Assert.Equal(mean, k.Mean);
+            Assert.Equal(now.SemiMajor, k.Ellipse.SemiMajor);
+            Assert.Equal(mean, k.Forecast(0).Center);
+        }
     }
 }
