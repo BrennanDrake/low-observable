@@ -9,7 +9,8 @@ namespace LowObservable.Unity.Escape
     /// <summary>
     /// WARDEN's mind, drawn in red over the map. Each tracker gets the picture that matches its maths, so the
     /// player learns what each algorithm can and can't represent by looking at it:
-    ///   SIGHTLINE (last known)  a single X. One point, no uncertainty, no motion.
+    ///   SIGHTLINE (last known)  a target lock on one point. No uncertainty, no motion; the brackets open
+    ///                           with age only as a hint to the player.
     ///   HEATMAP (grid)          a heat map, one cell per square. Can hold any shape, blurs with time.
     ///   KESTREL (Kalman)        one ellipse (filled 1 sigma, outlined 2 sigma), a velocity arrow, and its
     ///                           forecast (the ellipse 1 and 2 s ahead). One blob, always.
@@ -29,7 +30,8 @@ namespace LowObservable.Unity.Escape
 
         private Stage _built;
         // Last known
-        private LineRenderer _xA, _xB, _lkRing;
+        private LineRenderer _xA, _xB;
+        private LinePool _reticle;
         // Grid
         private GameObject _heatQuad;
         private Texture2D _heat;
@@ -64,7 +66,7 @@ namespace LowObservable.Unity.Escape
             var c = EscapePalette.Belief;
             _xA = ViewKit.CreateLine(transform, "Last known A", c, 0.12f, EscapeLayers.BeliefMarks);
             _xB = ViewKit.CreateLine(transform, "Last known B", c, 0.12f, EscapeLayers.BeliefMarks);
-            _lkRing = ViewKit.CreateLine(transform, "Last known ring", EscapePalette.BeliefSoft, 0.05f, EscapeLayers.BeliefMarks, true);
+            _reticle = new LinePool(transform, "Last known reticle", 0.06f, EscapeLayers.BeliefMarks);
             _ellipse1 = ViewKit.CreateLine(transform, "Kalman 1 sigma", c, 0.06f, EscapeLayers.BeliefMarks, true);
             _ellipse2 = ViewKit.CreateLine(transform, "Kalman 2 sigma", EscapePalette.BeliefSoft, 0.035f, EscapeLayers.BeliefMarks, true);
             _velocity = ViewKit.CreateLine(transform, "Kalman velocity", c, 0.07f, EscapeLayers.BeliefMarks);
@@ -179,15 +181,42 @@ namespace LowObservable.Unity.Escape
         private void DrawLastKnown(LastKnownTracker t)
         {
             bool on = t != null && t.HasEstimate;
-            _xA.enabled = _xB.enabled = _lkRing.enabled = on;
-            if (!on) return;
+            _xA.enabled = _xB.enabled = on;
+            _reticle.Begin();
+            if (!on) { _reticle.End(); return; }
             var p = t.BestGuess.ToVector3();
-            const float s = 0.35f;
+            // A machine's target lock: a small cross on the last reported point, four corner brackets around
+            // it and a dashed scan ring turning slowly. The lock is drawn tight when the report is fresh and
+            // drifts open and fades as it ages: SIGHTLINE itself still treats the point as exact (that's its
+            // weakness), so the spreading brackets are the player's hint that the point is going stale.
+            const float s = 0.18f;
             EscapeDraw.Segment(_xA, p + new Vector3(-s, -s), p + new Vector3(s, s));
             EscapeDraw.Segment(_xB, p + new Vector3(-s, s), p + new Vector3(s, -s));
-            // The ring grows with the age of the sighting: a hint that the point is getting stale, which
-            // SIGHTLINE itself does not know.
-            EscapeDraw.Circle(_lkRing, p, 0.6f + Mathf.Min((float)t.Age, 10f) * 0.15f, 32);
+            float age = Mathf.Min((float)t.Age, 10f);
+            float half = 0.45f + age * 0.16f;
+            float arm = 0.22f + age * 0.02f;
+            var c = EscapePalette.Belief;
+            c.a = Mathf.Lerp(1f, 0.45f, age / 10f);
+            for (int k = 0; k < 4; k++)
+            {
+                float sx = (k & 1) == 0 ? -1f : 1f, sy = (k & 2) == 0 ? -1f : 1f;
+                var corner = p + new Vector3(sx * half, sy * half);
+                var line = _reticle.Next(c);
+                line.positionCount = 3;
+                line.SetPosition(0, corner - new Vector3(sx * arm, 0f));
+                line.SetPosition(1, corner);
+                line.SetPosition(2, corner - new Vector3(0f, sy * arm));
+            }
+            var ring = c;
+            ring.a *= 0.5f;
+            float r = half * 1.25f, spin = Time.time * 0.6f;
+            const int dashes = 12;
+            for (int k = 0; k < dashes; k++)
+            {
+                float a0 = spin + k * 2f * Mathf.PI / dashes, a1 = a0 + 0.6f * 2f * Mathf.PI / dashes;
+                EscapeDraw.Segment(_reticle.Next(ring), p + new Vector3(Mathf.Cos(a0), Mathf.Sin(a0)) * r, p + new Vector3(Mathf.Cos(a1), Mathf.Sin(a1)) * r);
+            }
+            _reticle.End();
         }
 
         private void BuildHeat(OccupancyGridTracker g, Stage stage)
