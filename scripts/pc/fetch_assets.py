@@ -26,7 +26,7 @@ DEFAULT_OUT = ROOT / "unity/LowObservable/Assets/LowObservable/Resources/LowObse
 TS = "kenney/2D assets/Topdown Shooter"
 SPRITES = {
     "player": f"{TS}/PNG/Man Red/manRed_stand.png",
-    "guard": f"{TS}/PNG/Hitman 1/hitman1_stand.png",
+    "guard": f"{TS}/PNG/Robot 2/robot2_hold.png",
     "hunter": f"{TS}/PNG/Robot 1/robot1_hold.png",
 }
 # name: (column, row, width in tiles) on the 64 px grid of tilesheet_complete.png

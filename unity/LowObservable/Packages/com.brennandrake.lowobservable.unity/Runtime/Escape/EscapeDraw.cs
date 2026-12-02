@@ -9,17 +9,21 @@ namespace LowObservable.Unity.Escape
     /// <summary>Colours for the escape views. One place so a palette pass touches one file.</summary>
     public static class EscapePalette
     {
-        public static readonly Color Player = new Color(0.96f, 0.96f, 0.96f);
+        public static readonly Color Player = new Color(1f, 0.85f, 0.6f);
+        /// <summary>The warm glow around C-7: the only warm light in a building run by machines.</summary>
+        public static readonly Color PlayerGlow = new Color(1f, 0.6f, 0.25f, 0.28f);
+        /// <summary>A robot's eye.</summary>
+        public static readonly Color MachineEye = new Color(1f, 0.15f, 0.15f, 1f);
         public static readonly Color PlayerHidden = new Color(0.55f, 0.55f, 0.6f);
         public static readonly Color Belief = new Color(1f, 0.22f, 0.25f, 1f);
         public static readonly Color BeliefSoft = new Color(1f, 0.22f, 0.25f, 0.45f);
         public static readonly Color Rejected = new Color(0.7f, 0.7f, 0.75f, 1f);
-        public static readonly Color Camera = new Color(0.85f, 0.35f, 0.95f, 1f);
-        public static readonly Color CameraCone = new Color(0.85f, 0.35f, 0.95f, 0.16f);
+        public static readonly Color Camera = new Color(1f, 0.18f, 0.2f, 1f);
+        public static readonly Color CameraCone = new Color(0.55f, 0.85f, 1f, 0.12f);
         public static readonly Color Alarm = new Color(1f, 0.15f, 0.15f, 0.35f);
         public static readonly Color Jammed = new Color(0.5f, 0.55f, 0.6f, 0.5f);
-        public static readonly Color Unit = new Color(1f, 0.6f, 0.15f, 1f);
-        public static readonly Color UnitCone = new Color(1f, 0.6f, 0.15f, 0.14f);
+        public static readonly Color Unit = new Color(0.55f, 0.85f, 1f, 1f);
+        public static readonly Color UnitCone = new Color(0.55f, 0.85f, 1f, 0.14f);
         public static readonly Color Roomba = new Color(0.5f, 0.9f, 0.95f, 1f);
         public static readonly Color Mic = new Color(0.45f, 1f, 0.45f, 0.8f);
         public static readonly Color Laser = new Color(1f, 0.2f, 0.2f, 0.9f);

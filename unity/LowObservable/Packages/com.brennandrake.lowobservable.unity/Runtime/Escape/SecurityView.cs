@@ -103,7 +103,11 @@ namespace LowObservable.Unity.Escape
             {
                 var color = cam.Jammed ? EscapePalette.Jammed : cam.SinceAlarm < 1.0 ? EscapePalette.Alarm : EscapePalette.CameraCone;
                 DrawCone(ref cone, stage, cam.Position, cam.Heading, cam.FieldOfView, cam.Range, color);
-                _heads.Next(cam.Jammed ? EscapePalette.Jammed : EscapePalette.Camera, cam.Position.ToVector3(), Deg(cam.Heading), 0.7f);
+                // Cameras are robot eyes: a dark housing, a red lens ring and a pupil pointing where it looks.
+                var lens = cam.Jammed ? EscapePalette.Jammed : cam.SinceAlarm < 1.0 ? Color.white : EscapePalette.Camera;
+                _bodies.Next(new Color(0.12f, 0.13f, 0.16f), cam.Position.ToVector3(), 45f, 0.6f);
+                EscapeDraw.Circle(_lines.Next(lens), cam.Position.ToVector3(), 0.22f, 20);
+                _small.Next(lens, (cam.Position + Vec2.FromAngle(cam.Heading, 0.1)).ToVector3(), 45f, 0.45f);
                 DrawMeter(cam.Position.ToVector3(), cam.Spotting, stage);
             }
             foreach (var u in stage.Units)
@@ -118,13 +122,16 @@ namespace LowObservable.Unity.Escape
                 if (sprite != null)
                 {
                     // Kenney's characters face +X, like our headings. Tint by mode so state still reads at a glance.
-                    var tint = Color.Lerp(Color.white, body, 0.45f);
+                    // Steel-blue machines; the tint shifts toward the mode colour so state still reads.
+                    var tint = Color.Lerp(new Color(0.75f, 0.88f, 1f), body, 0.4f);
                     // Waddle while moving (phase from position, so each unit rocks with its own steps).
                     var pos = u.Pose.Position.ToVector3();
                     bool walking = u.Mode != GuardMode.Search && u.SuspiciousTimer <= 0 && u.Mode != GuardMode.CheckLocker;
                     float rock = walking ? Mathf.Sin((pos.x + pos.y) * 9f) * 6f : 0f;
                     _unitSprites.Next(sprite, pos, Deg(u.Pose.Theta) + rock, 0.75f, tint);
-                    _heads.Next(body, (u.Pose.Position + Vec2.FromAngle(u.LookHeading, 0.45)).ToVector3(), Deg(u.LookHeading), 0.35f);
+                    // The machine eye: a red glint where the robot is looking, brighter while it hunts you.
+                    var eye = u.Mode == GuardMode.Chase || u.SuspiciousTimer > 0 ? Color.white : EscapePalette.MachineEye;
+                    _heads.Next(eye, (u.Pose.Position + Vec2.FromAngle(u.LookHeading, 0.42)).ToVector3(), Deg(u.LookHeading), 0.3f);
                 }
                 else
                 {

@@ -12,7 +12,7 @@ from the build machine. The originals are the same packs on kenney.nl.
 | Our file(s) | Kenney pack | Original file |
 |---|---|---|
 | `Art/player.png` | Topdown Shooter | `PNG/Man Red/manRed_stand.png` |
-| `Art/guard.png` | Topdown Shooter | `PNG/Hitman 1/hitman1_stand.png` |
+| `Art/guard.png` | Topdown Shooter | `PNG/Robot 2/robot2_hold.png` |
 | `Art/hunter.png` | Topdown Shooter | `PNG/Robot 1/robot1_hold.png` |
 | `Art/floor_cellblock.png`, `floor_offices.png`, `floor_labs.png`, `wall.png` | Topdown Shooter | 64 px tiles cut from `Tilesheet/tilesheet_complete.png` (columns,rows 6,0 / 14,1 / 11,0 / 0,10) |
 | `Art/crate.png`, `roomba.png`, `decor_*.png` | Topdown Shooter | 64 px tiles cut from `Tilesheet/tilesheet_complete.png` (props area, columns 18-25) |

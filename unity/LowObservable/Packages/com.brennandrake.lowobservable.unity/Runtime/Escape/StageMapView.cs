@@ -152,9 +152,9 @@ namespace LowObservable.Unity.Escape
         public float ShadowStrength = 0.55f;
         [Tooltip("How far a wall's shadow reaches onto the floor, in cells.")]
         public float ShadowDepth = 0.35f;
-        public Color FloorTint = new Color(0.50f, 0.52f, 0.55f);
+        public Color FloorTint = new Color(0.44f, 0.48f, 0.56f);
         public Color DarkTint = new Color(0.20f, 0.22f, 0.32f);
-        public Color WallTint = new Color(0.22f, 0.25f, 0.30f);
+        public Color WallTint = new Color(0.20f, 0.24f, 0.31f);
 
         private static void AddQuad(List<Vector3> v, List<Color> c, List<Vector2> u, List<int> t, float x, float y, float s, Color color)
         {

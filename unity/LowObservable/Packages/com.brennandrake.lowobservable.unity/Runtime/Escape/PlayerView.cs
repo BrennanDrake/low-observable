@@ -18,6 +18,8 @@ namespace LowObservable.Unity.Escape
         private GameObject _body;
         private GameObject _heading;
         private SpriteRenderer _sprite;
+        private SpriteRenderer _glow;
+        private Texture2D _glowTexture;
         private Vector3 _lastPos;
         private float _walkPhase;
         [Tooltip("Degrees the sprite rocks side to side while walking.")]
@@ -35,6 +37,14 @@ namespace LowObservable.Unity.Escape
             _body = ViewKit.CreateShape(transform, "Player", EscapePalette.Player, Size, EscapeLayers.Player);
             _body.transform.rotation = Quaternion.Euler(0, 0, 45f);
             _heading = ViewKit.CreateShape(transform, "Player heading", EscapePalette.Player, Size * 0.9f, EscapeLayers.Player, triangle: true);
+            // A soft warm pool of light under C-7, the one human in a building of cold machines.
+            _glowTexture = MakeGlow();
+            var glowGo = new GameObject("Player glow");
+            glowGo.transform.SetParent(transform, false);
+            _glow = glowGo.AddComponent<SpriteRenderer>();
+            _glow.sprite = Sprite.Create(_glowTexture, new Rect(0, 0, _glowTexture.width, _glowTexture.height), new Vector2(0.5f, 0.5f), _glowTexture.width);
+            _glow.sortingOrder = EscapeLayers.Belief - 1;
+            _glow.color = EscapePalette.PlayerGlow;
             var art = EscapeArt.Sprite("player");
             if (art != null)
             {
@@ -58,6 +68,13 @@ namespace LowObservable.Unity.Escape
             _body.SetActive(on && _sprite == null);
             _heading.SetActive(on && _sprite == null);
             if (_sprite != null) _sprite.enabled = on;
+            _glow.enabled = on;
+            if (on)
+            {
+                _glow.transform.position = stage.Player.ToVector3();
+                float g = stage.Hidden ? 1.2f : 2.4f + 0.1f * Mathf.Sin(Time.time * 2f);
+                _glow.transform.localScale = new Vector3(g, g, 1f);
+            }
             if (!on)
             {
                 _aimLine.enabled = _aimShape.enabled = _mirrorPreview.enabled = _stamina.enabled = false;
@@ -107,6 +124,29 @@ namespace LowObservable.Unity.Escape
             }
 
             DrawAim(stage);
+        }
+
+        private void OnDestroy()
+        {
+            if (_glowTexture != null) Destroy(_glowTexture);
+        }
+
+        /// <summary>Radial falloff, white with alpha (1 - r)^2, tinted by the renderer colour.</summary>
+        private static Texture2D MakeGlow()
+        {
+            const int n = 64;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, name = "Player glow" };
+            var px = new Color32[n * n];
+            float r = n * 0.5f;
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float d = Mathf.Clamp01(Mathf.Sqrt((x + 0.5f - r) * (x + 0.5f - r) + (y + 0.5f - r) * (y + 0.5f - r)) / r);
+                    px[y * n + x] = new Color(1f, 1f, 1f, (1f - d) * (1f - d));
+                }
+            tex.SetPixels32(px);
+            tex.Apply(false);
+            return tex;
         }
 
         private void DrawAim(Stage stage)
