@@ -31,6 +31,8 @@ namespace LowObservable.Unity.Escape
         private LinePool _lines;
         private LinePool _rings;
         private LinePool _mirrors;
+        private LinePool _meters;
+        private SpritePool _unitSprites;
         private readonly List<(Vector3 pos, float radius, float until, Color color)> _sounds = new List<(Vector3, float, float, Color)>();
 
         private void Start()
@@ -42,6 +44,8 @@ namespace LowObservable.Unity.Escape
             _lines = new LinePool(transform, "Security line", 0.06f, EscapeLayers.Gadgets);
             _rings = new LinePool(transform, "Sound ring", 0.04f, EscapeLayers.Sound);
             _mirrors = new LinePool(transform, "Mirror", 0.15f, EscapeLayers.Gadgets + 1);
+            _meters = new LinePool(transform, "Spotting meter", 0.09f, EscapeLayers.Aim);
+            _unitSprites = new SpritePool(transform, "Unit sprite", EscapeLayers.Units);
             Game.EventRaised += OnEvent;
         }
 
@@ -88,13 +92,23 @@ namespace LowObservable.Unity.Escape
             _lines.Begin();
             _rings.Begin();
             _mirrors.Begin();
+            _meters.Begin();
+            _unitSprites.Begin();
+            var guardSprite = EscapeArt.Sprite("guard");
+            var hunterSprite = EscapeArt.Sprite("hunter");
+            var roombaSprite = EscapeArt.Sprite("roomba");
 
             var t = stage.Tuning;
             foreach (var cam in stage.Cameras)
             {
                 var color = cam.Jammed ? EscapePalette.Jammed : cam.SinceAlarm < 1.0 ? EscapePalette.Alarm : EscapePalette.CameraCone;
                 DrawCone(ref cone, stage, cam.Position, cam.Heading, cam.FieldOfView, cam.Range, color);
-                _heads.Next(cam.Jammed ? EscapePalette.Jammed : EscapePalette.Camera, cam.Position.ToVector3(), Deg(cam.Heading), 0.7f);
+                // Cameras are robot eyes: a dark housing, a red lens ring and a pupil pointing where it looks.
+                var lens = cam.Jammed ? EscapePalette.Jammed : cam.SinceAlarm < 1.0 ? Color.white : EscapePalette.Camera;
+                _bodies.Next(new Color(0.12f, 0.13f, 0.16f), cam.Position.ToVector3(), 45f, 0.6f);
+                EscapeDraw.Circle(_lines.Next(lens), cam.Position.ToVector3(), 0.22f, 20);
+                _small.Next(lens, (cam.Position + Vec2.FromAngle(cam.Heading, 0.1)).ToVector3(), 45f, 0.45f);
+                DrawMeter(cam.Position.ToVector3(), cam.Spotting, stage);
             }
             foreach (var u in stage.Units)
             {
@@ -104,8 +118,27 @@ namespace LowObservable.Unity.Escape
                 var coneColor = body;
                 coneColor.a = u.Mode == GuardMode.Chase ? 0.28f : 0.14f;
                 DrawCone(ref cone, stage, u.Pose.Position, u.LookHeading, t.GuardFieldOfView, t.GuardVisionRange, coneColor);
-                _bodies.Next(body, u.Pose.Position.ToVector3(), Deg(u.Pose.Theta) + 45f, 1f);
-                _heads.Next(body, u.Pose.Position.ToVector3(), Deg(u.LookHeading), 0.8f);
+                var sprite = u.Hunter ? hunterSprite : guardSprite;
+                if (sprite != null)
+                {
+                    // Kenney's characters face +X, like our headings. Tint by mode so state still reads at a glance.
+                    // Steel-blue machines; the tint shifts toward the mode colour so state still reads.
+                    var tint = Color.Lerp(new Color(0.75f, 0.88f, 1f), body, 0.4f);
+                    // Waddle while moving (phase from position, so each unit rocks with its own steps).
+                    var pos = u.Pose.Position.ToVector3();
+                    bool walking = u.Mode != GuardMode.Search && u.SuspiciousTimer <= 0 && u.Mode != GuardMode.CheckLocker;
+                    float rock = walking ? Mathf.Sin((pos.x + pos.y) * 9f) * 6f : 0f;
+                    _unitSprites.Next(sprite, pos, Deg(u.Pose.Theta) + rock, 0.75f, tint);
+                    // The machine eye: a red glint where the robot is looking, brighter while it hunts you.
+                    var eye = u.Mode == GuardMode.Chase || u.SuspiciousTimer > 0 ? Color.white : EscapePalette.MachineEye;
+                    _heads.Next(eye, (u.Pose.Position + Vec2.FromAngle(u.LookHeading, 0.42)).ToVector3(), Deg(u.LookHeading), 0.3f);
+                }
+                else
+                {
+                    _bodies.Next(body, u.Pose.Position.ToVector3(), Deg(u.Pose.Theta) + 45f, 1f);
+                    _heads.Next(body, u.Pose.Position.ToVector3(), Deg(u.LookHeading), 0.8f);
+                }
+                if (u.Mode != GuardMode.Chase) DrawMeter(u.Pose.Position.ToVector3(), u.Spotting, stage);
                 // Where WARDEN sent it: the consequence of its belief, drawn as a thin line.
                 if (u.Mode == GuardMode.Investigate || u.Mode == GuardMode.Search || u.Mode == GuardMode.CheckLocker)
                 {
@@ -118,7 +151,8 @@ namespace LowObservable.Unity.Escape
             foreach (var r in stage.Roombas)
             {
                 var c = r.Jammed ? EscapePalette.Jammed : EscapePalette.Roomba;
-                EscapeDraw.Circle(_lines.Next(c), r.Position.ToVector3(), 0.32f, 18);
+                if (roombaSprite != null) _unitSprites.Next(roombaSprite, r.Position.ToVector3(), Deg(r.Heading), 0.7f, r.Jammed ? EscapePalette.Jammed : Color.white);
+                else EscapeDraw.Circle(_lines.Next(c), r.Position.ToVector3(), 0.32f, 18);
                 if (!string.IsNullOrEmpty(r.Hat))
                     _heads.Next(EscapePalette.Note, (r.Position + new Vec2(0, 0.28)).ToVector3(), 90f, 0.35f);
             }
@@ -174,6 +208,30 @@ namespace LowObservable.Unity.Escape
             _lines.End();
             _rings.End();
             _mirrors.End();
+            _meters.End();
+            _unitSprites.End();
+        }
+
+        /// <summary>
+        /// The spotting meter over a camera or guard: an arc that fills as it recognises you, yellow while it's
+        /// only curious and red as it's about to report. Hidden when empty.
+        /// </summary>
+        private void DrawMeter(Vector3 at, double spotting, Stage stage)
+        {
+            if (spotting < 0.02 || spotting >= 1) return;
+            float f = (float)spotting;
+            var c = Color.Lerp(new Color(1f, 0.9f, 0.3f, 0.9f), new Color(1f, 0.2f, 0.2f, 1f), f);
+            if (stage.OnAlert) c = Color.Lerp(c, Color.red, 0.3f);
+            var line = _meters.Next(c);
+            const int segments = 20;
+            int n = Mathf.Max(2, Mathf.CeilToInt(segments * f) + 1);
+            line.positionCount = n;
+            var center = at + new Vector3(0f, 0.75f);
+            for (int k = 0; k < n; k++)
+            {
+                float a = Mathf.PI * 0.5f - 2f * Mathf.PI * f * k / (n - 1);
+                line.SetPosition(k, center + new Vector3(Mathf.Cos(a), Mathf.Sin(a)) * 0.28f);
+            }
         }
 
         private void DrawCone(ref int index, Stage stage, Vec2 origin, double heading, double fov, double range, Color color)

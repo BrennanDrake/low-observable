@@ -16,7 +16,14 @@ namespace LowObservable.Unity.Escape
         [Range(0f, 0.5f)] public float CursorLean = 0.2f;
         public Color Background = new Color(0.04f, 0.04f, 0.06f);
 
+        [Tooltip("Shake (world units) when you're caught, and when a sensor sights you.")]
+        public float CaptureShake = 0.35f;
+        public float SightedShake = 0.08f;
+        public float ShakeDecay = 4f;
+
         private Camera _camera;
+        private Vector3 _base;
+        private float _shake;
 
         private void Start()
         {
@@ -27,6 +34,12 @@ namespace LowObservable.Unity.Escape
             _camera.clearFlags = CameraClearFlags.SolidColor;
             _camera.backgroundColor = Background;
             transform.position = new Vector3(0, 0, -10);
+            _base = transform.position;
+            Game.EventRaised += e =>
+            {
+                if (e.Type == Core.Stages.StageEventType.Captured) _shake = Mathf.Max(_shake, CaptureShake);
+                else if (e.Type == Core.Stages.StageEventType.Sighted) _shake = Mathf.Max(_shake, SightedShake);
+            };
         }
 
         private void LateUpdate()
@@ -55,7 +68,11 @@ namespace LowObservable.Unity.Escape
                 size = Mathf.Min(PlaySize, whole);
             }
             float k = 1f - Mathf.Exp(-FollowSharpness * Time.unscaledDeltaTime);
-            transform.position = Vector3.Lerp(transform.position, target, k);
+            _base = Vector3.Lerp(_base, target, k);
+            _shake = Mathf.MoveTowards(_shake, 0f, ShakeDecay * _shake * Time.unscaledDeltaTime + 0.01f * Time.unscaledDeltaTime);
+            float t = Time.unscaledTime * 40f;
+            var jolt = new Vector3(Mathf.PerlinNoise(t, 0.3f) - 0.5f, Mathf.PerlinNoise(0.7f, t) - 0.5f, 0f) * (2f * _shake);
+            transform.position = _base + jolt;
             _camera.orthographicSize = Mathf.Lerp(_camera.orthographicSize, size, k);
         }
     }

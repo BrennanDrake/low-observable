@@ -33,6 +33,8 @@ namespace LowObservable.Core.Stages
         Exploit,
         Escaped,
         Denied,
+        /// <summary>A camera or unit has half-noticed the player (its spotting meter crossed <see cref="StageTuning.SuspiciousAt"/>). Unit is the camera index for cameras, the unit index for units; Tag is "camera" or "unit".</summary>
+        Suspicious,
     }
 
     /// <summary>

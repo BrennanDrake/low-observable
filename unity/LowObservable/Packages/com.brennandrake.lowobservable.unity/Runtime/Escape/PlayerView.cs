@@ -17,6 +17,13 @@ namespace LowObservable.Unity.Escape
 
         private GameObject _body;
         private GameObject _heading;
+        private SpriteRenderer _sprite;
+        private SpriteRenderer _glow;
+        private Texture2D _glowTexture;
+        private Vector3 _lastPos;
+        private float _walkPhase;
+        [Tooltip("Degrees the sprite rocks side to side while walking.")]
+        public float WaddleDegrees = 7f;
         private LineRenderer _aimLine;
         private LineRenderer _aimShape;
         private LineRenderer _mirrorPreview;
@@ -30,6 +37,23 @@ namespace LowObservable.Unity.Escape
             _body = ViewKit.CreateShape(transform, "Player", EscapePalette.Player, Size, EscapeLayers.Player);
             _body.transform.rotation = Quaternion.Euler(0, 0, 45f);
             _heading = ViewKit.CreateShape(transform, "Player heading", EscapePalette.Player, Size * 0.9f, EscapeLayers.Player, triangle: true);
+            // A soft warm pool of light under C-7, the one human in a building of cold machines.
+            _glowTexture = MakeGlow();
+            var glowGo = new GameObject("Player glow");
+            glowGo.transform.SetParent(transform, false);
+            _glow = glowGo.AddComponent<SpriteRenderer>();
+            _glow.sprite = Sprite.Create(_glowTexture, new Rect(0, 0, _glowTexture.width, _glowTexture.height), new Vector2(0.5f, 0.5f), _glowTexture.width);
+            _glow.sortingOrder = EscapeLayers.Belief - 1;
+            _glow.color = EscapePalette.PlayerGlow;
+            var art = EscapeArt.Sprite("player");
+            if (art != null)
+            {
+                var go = new GameObject("Player sprite");
+                go.transform.SetParent(transform, false);
+                _sprite = go.AddComponent<SpriteRenderer>();
+                _sprite.sprite = art;
+                _sprite.sortingOrder = EscapeLayers.Player;
+            }
             _aimLine = ViewKit.CreateLine(transform, "Aim line", EscapePalette.AimOk, 0.03f, EscapeLayers.Aim);
             _aimShape = ViewKit.CreateLine(transform, "Aim target", EscapePalette.AimOk, 0.05f, EscapeLayers.Aim, true);
             _mirrorPreview = ViewKit.CreateLine(transform, "Mirror preview", EscapePalette.Mirror, 0.12f, EscapeLayers.Aim);
@@ -41,8 +65,16 @@ namespace LowObservable.Unity.Escape
         {
             var stage = Game.Stage;
             bool on = stage != null && Game.Screen != EscapeScreen.Menu;
-            _body.SetActive(on);
-            _heading.SetActive(on);
+            _body.SetActive(on && _sprite == null);
+            _heading.SetActive(on && _sprite == null);
+            if (_sprite != null) _sprite.enabled = on;
+            _glow.enabled = on;
+            if (on)
+            {
+                _glow.transform.position = stage.Player.ToVector3();
+                float g = stage.Hidden ? 1.2f : 2.4f + 0.1f * Mathf.Sin(Time.time * 2f);
+                _glow.transform.localScale = new Vector3(g, g, 1f);
+            }
             if (!on)
             {
                 _aimLine.enabled = _aimShape.enabled = _mirrorPreview.enabled = _stamina.enabled = false;
@@ -61,7 +93,22 @@ namespace LowObservable.Unity.Escape
             float scale = stage.Hidden ? 0.6f : stage.Mode == MoveMode.Sneak ? 0.85f : 1f;
             _body.transform.position = p;
             _body.transform.localScale = new Vector3(scale, scale, 1f);
-            _heading.SetActive(!stage.Hidden);
+            if (_sprite != null)
+            {
+                // Kenney's sprite faces +X, which is heading 0. Hidden: small and see-through, inside the crate.
+                _sprite.transform.position = p;
+                // Waddle: rock with distance travelled, so it speeds up with running and stops when you do.
+                float moved = (p - _lastPos).magnitude;
+                _lastPos = p;
+                if (moved < 0.5f) _walkPhase += moved * 9f;
+                float rock = moved > 1e-4f && !stage.Hidden ? Mathf.Sin(_walkPhase) * WaddleDegrees : 0f;
+                _sprite.transform.rotation = UnityConvert.HeadingRotation(stage.PlayerHeading) * Quaternion.Euler(0, 0, rock);
+                float size = 0.75f * scale;
+                _sprite.transform.localScale = new Vector3(size, size, 1f);
+                _sprite.color = flash ? EscapePalette.Alarm : stage.Hidden ? new Color(1f, 1f, 1f, 0.45f) : Color.white;
+                _body.SetActive(false);
+            }
+            _heading.SetActive(!stage.Hidden && _sprite == null);
             _heading.transform.position = p + (Vector3)(Vec2.FromAngle(stage.PlayerHeading) * (Size * 0.45)).ToVector2();
             _heading.transform.rotation = UnityConvert.HeadingRotation(stage.PlayerHeading);
             _heading.transform.localScale = new Vector3(0.5f, 0.5f, 1f);
@@ -77,6 +124,29 @@ namespace LowObservable.Unity.Escape
             }
 
             DrawAim(stage);
+        }
+
+        private void OnDestroy()
+        {
+            if (_glowTexture != null) Destroy(_glowTexture);
+        }
+
+        /// <summary>Radial falloff, white with alpha (1 - r)^2, tinted by the renderer colour.</summary>
+        private static Texture2D MakeGlow()
+        {
+            const int n = 64;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, name = "Player glow" };
+            var px = new Color32[n * n];
+            float r = n * 0.5f;
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float d = Mathf.Clamp01(Mathf.Sqrt((x + 0.5f - r) * (x + 0.5f - r) + (y + 0.5f - r) * (y + 0.5f - r)) / r);
+                    px[y * n + x] = new Color(1f, 1f, 1f, (1f - d) * (1f - d));
+                }
+            tex.SetPixels32(px);
+            tex.Apply(false);
+            return tex;
         }
 
         private void DrawAim(Stage stage)

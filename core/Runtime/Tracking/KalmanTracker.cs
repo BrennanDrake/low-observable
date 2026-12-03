@@ -79,6 +79,26 @@ namespace LowObservable.Core.Tracking
         public void Predict(double dt)
         {
             if (dt <= 0) return;
+            Propagate(ref _x, ref _p, dt);
+        }
+
+        /// <summary>
+        /// Where KESTREL expects the target to be <paramref name="horizon"/> seconds from now if no report
+        /// arrives: the same predict step run forward on a copy of the state, in <paramref name="steps"/>
+        /// sub-steps so the damped velocity is integrated, not extrapolated in one jump. Nothing is changed.
+        /// Drawn as the "estimated path": the mean slides along the velocity and the ellipse swells with Q.
+        /// </summary>
+        public CovarianceEllipse Forecast(double horizon, int steps = 8)
+        {
+            var x = _x;
+            var p = _p;
+            if (horizon > 0 && steps > 0)
+                for (int k = 0; k < steps; k++) Propagate(ref x, ref p, horizon / steps);
+            return CovarianceEllipse.FromCovariance(new Vec2(x[0, 0], x[1, 0]), new Matrix(2, 2, p[0, 0], p[0, 1], p[1, 0], p[1, 1]));
+        }
+
+        private void Propagate(ref Matrix x, ref Matrix p, double dt)
+        {
             double d = System.Math.Exp(-VelocityDamping * dt);
             var f = new Matrix(4, 4,
                 1, 0, dt, 0,
@@ -92,12 +112,12 @@ namespace LowObservable.Core.Tracking
                 0, q * dt3 / 3, 0, q * dt2 / 2,
                 q * dt2 / 2, 0, q * dt, 0,
                 0, q * dt2 / 2, 0, q * dt);
-            _x = f * _x;
-            _p = (f * _p * f.Transpose() + qm).Symmetrized();
+            x = f * x;
+            p = (f * p * f.Transpose() + qm).Symmetrized();
             // Keep the "lost" state bounded so the ellipse doesn't grow to absurd sizes.
             double cap = _worldRadius * _worldRadius;
-            if (_p[0, 0] > cap) _p[0, 0] = cap;
-            if (_p[1, 1] > cap) _p[1, 1] = cap;
+            if (p[0, 0] > cap) p[0, 0] = cap;
+            if (p[1, 1] > cap) p[1, 1] = cap;
         }
 
         public FixResult ReportFix(Vec2 measured, double sigma, double outlierWeight)

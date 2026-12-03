@@ -23,6 +23,9 @@ namespace LowObservable.Unity.Escape
         public float BarkSeconds = 2.2f;
 
         private readonly EscapeStyles _s = new EscapeStyles();
+        private float _capturedAt = -99f;
+        [Tooltip("Seconds the red capture flash takes to fade.")]
+        public float CaptureFlashSeconds = 0.8f;
         private readonly Queue<string> _feed = new Queue<string>();
         private readonly List<(string title, string body, float until)> _toasts = new List<(string, string, float)>();
         private readonly List<(Vector3 pos, string text, float until, int unit, bool roomba)> _barks = new List<(Vector3, string, float, int, bool)>();
@@ -66,12 +69,13 @@ namespace LowObservable.Unity.Escape
                     _barks.Add((e.Position.ToVector3(), e.Text, Time.time + BarkSeconds, e.Unit, true));
                     break;
                 case StageEventType.Captured:
+                    _capturedAt = Time.time;
                     _barks.Add((e.Position.ToVector3(), e.Text, Time.time + BarkSeconds, e.Unit, false));
                     break;
             }
             string line = Describe(e);
             if (line == null) return;
-            _feed.Enqueue(line);
+            _feed.Enqueue($"{EscapeStyles.C(EscapeStyles.Faint, EscapeStyles.FormatTime(e.Time))}  {line}");
             while (_feed.Count > FeedLines) _feed.Dequeue();
         }
 
@@ -82,24 +86,24 @@ namespace LowObservable.Unity.Escape
         {
             switch (e.Type)
             {
-                case StageEventType.Sighted: return e.Tag == "Mirror" ? "<color=#BFEAFF>A camera saw your reflection</color>" : "<color=#FF6060>Spotted</color>";
-                case StageEventType.Heard: return e.Tag == "Player" ? "<color=#FFB060>Something heard you</color>" : "Something heard a noise";
-                case StageEventType.LaserTripped: return "<color=#FF6060>Tripwire</color>";
-                case StageEventType.Bump: return "A roomba reported an obstruction";
-                case StageEventType.ReportRejected: return "<color=#B0B0B8>WARDEN threw a report away as impossible</color>";
-                case StageEventType.Captured: return "<color=#FF4040>Detained. Back to the checkpoint.</color>";
-                case StageEventType.CheckpointReached: return "<color=#80A8FF>Checkpoint</color>";
+                case StageEventType.Sighted: return e.Tag == "Mirror" ? "<color=#7FD8FF>Camera saw your reflection</color>" : "<color=#FF5A5F>Spotted by a sensor</color>";
+                case StageEventType.Heard: return e.Tag == "Player" ? "<color=#FFB86B>Heard: your footsteps</color>" : "Heard: a noise";
+                case StageEventType.LaserTripped: return "<color=#FF5A5F>Tripwire crossed</color>";
+                case StageEventType.Bump: return "Roomba reported an obstruction";
+                case StageEventType.ReportRejected: return "<color=#8A93A6>Report rejected as impossible</color>";
+                case StageEventType.Captured: return "<color=#FF5A5F>Detained. Returned to checkpoint</color>";
+                case StageEventType.CheckpointReached: return "<color=#7CFFA0>Checkpoint reached</color>";
                 case StageEventType.KeycardTaken: return $"Keycard: {e.Text}";
-                case StageEventType.DoorOpened: return "Door open";
-                case StageEventType.TerminalDone: return "Terminal done";
-                case StageEventType.LightsToggled: return "Lights flipped";
-                case StageEventType.Hid: return "Hidden";
-                case StageEventType.NoisemakerAttached: return "<color=#FFE070>Noisemaker stuck to a roomba</color>";
-                case StageEventType.JammerPlaced: return "Jammer on";
+                case StageEventType.DoorOpened: return "Door opened";
+                case StageEventType.TerminalDone: return "Terminal hacked";
+                case StageEventType.LightsToggled: return "Lights switched";
+                case StageEventType.Hid: return "<color=#7CFFA0>Hidden</color>";
+                case StageEventType.NoisemakerAttached: return "<color=#FFB86B>Noisemaker stuck to a roomba</color>";
+                case StageEventType.JammerPlaced: return "Jammer active";
                 case StageEventType.MirrorPlaced: return "Mirror placed";
                 case StageEventType.MirrorTaken: return "Mirror picked up";
                 case StageEventType.Forged: return $"<color=#FF70A0>{e.Text}</color>";
-                case StageEventType.Denied: return $"<color=#A0A0A8>{e.Text}</color>";
+                case StageEventType.Denied: return $"<color=#8A93A6>{e.Text}</color>";
                 default: return null;
             }
         }
@@ -109,7 +113,9 @@ namespace LowObservable.Unity.Escape
             var stage = Game.Stage;
             if (stage == null || (Game.Screen != EscapeScreen.Playing && Game.Screen != EscapeScreen.Paused)) return;
             _s.Ensure();
+            DrawCaptureFlash();
             DrawBarks(stage);
+            DrawThreatArrows(stage);
             DrawStatus(stage);
             DrawFeed();
             DrawToolbar(stage);
@@ -118,28 +124,44 @@ namespace LowObservable.Unity.Escape
             if (Game.Input != null && Game.Input.SpecSheetHeld) DrawSpecSheet(stage);
         }
 
+        /// <summary>
+        /// Top left, read top to bottom: where you are, which model hunts you, what it believes right now,
+        /// and the run's stakes. Machine readouts in monospace; one palette (see <see cref="EscapeStyles"/>).
+        /// </summary>
         private void DrawStatus(Stage stage)
         {
             var spec = TrackerSpecs.For(stage.Tracker.Kind);
-            float w = _s.Px(330);
-            GUILayout.BeginArea(new Rect(_s.Px(12), _s.Px(12), w, _s.Px(260)));
+            float w = _s.Px(340);
+            GUILayout.BeginArea(new Rect(_s.Px(12), _s.Px(12), w, _s.Px(280)));
             GUILayout.BeginVertical(_s.Panel);
             var lvl = Game.Campaign.Get(stage.Definition.Id);
-            string number = lvl != null ? $"{lvl.Number}. " : "";
-            GUILayout.Label($"<b>{number}{stage.Definition.Title}</b>  <color=#888>{stage.Definition.Zone}  {EscapeStyles.FormatTime(stage.Time)}</color>", _s.Label);
-            string sandbox = Game.IsSandboxRun ? "  <color=#FFD060>(sandbox)</color>" : "";
-            GUILayout.Label($"WARDEN runs <color=#FF6070><b>{spec.ProductName}</b></color>{sandbox}", _s.Label);
+            string number = lvl != null ? $"{lvl.Number:00} · " : "";
+            GUILayout.Label($"<b>{number}{stage.Definition.Title.ToUpperInvariant()}</b>", _s.Heading);
+            GUILayout.Label(EscapeStyles.C(EscapeStyles.Dim, $"{stage.Definition.Zone.ToUpperInvariant()}  ·  T+{EscapeStyles.FormatTime(stage.Time)}"), _s.MachineSmall);
+            GUILayout.Space(_s.Px(6));
+            string sandbox = Game.IsSandboxRun ? EscapeStyles.C(EscapeStyles.Warm, "  [SANDBOX]") : "";
+            GUILayout.Label($"WARDEN // {EscapeStyles.C(EscapeStyles.Danger, "<b>" + spec.ProductName + "</b>")}{sandbox}", _s.Machine);
 
             double exposure = stage.Exposure;
-            string state; Color color;
-            if (!stage.Tracker.HasEstimate) { state = "IT HAS LOST YOU"; color = new Color(0.5f, 1f, 0.6f); }
-            else if (exposure > 0.5) { state = "IT KNOWS WHERE YOU ARE"; color = new Color(1f, 0.3f, 0.3f); }
-            else if (exposure > 0.15) { state = "IT SUSPECTS YOU'RE CLOSE"; color = new Color(1f, 0.7f, 0.3f); }
-            else { state = "IT'S LOOKING ELSEWHERE"; color = new Color(0.8f, 0.85f, 0.9f); }
-            GUILayout.Label($"<color=#{EscapeStyles.Hex(color)}><b>{state}</b></color>", _s.Label);
-            var r = GUILayoutUtility.GetRect(w - _s.Px(30), _s.Px(10));
-            _s.Bar(r, (float)exposure, color);
-            GUILayout.Label($"<color=#888>Belief on you {exposure:P0}.  Seen {stage.Detections}x, caught {stage.Captures}x.  Tab: spec sheet</color>", _s.Small);
+            string state, hex;
+            if (!stage.Tracker.HasEstimate) { state = "TARGET LOST"; hex = EscapeStyles.Good; }
+            else if (exposure > 0.5) { state = "TARGET LOCATED"; hex = EscapeStyles.Danger; }
+            else if (exposure > 0.15) { state = "TARGET NEARBY"; hex = EscapeStyles.Warm; }
+            else { state = "SEARCHING ELSEWHERE"; hex = EscapeStyles.MachineHex; }
+            string alert = stage.OnAlert ? "   " + EscapeStyles.C(EscapeStyles.Danger, "<b>▲ ALERT</b>") : "";
+            GUILayout.Label($"<b>{EscapeStyles.C(hex, state)}</b>{alert}", _s.Machine);
+            ColorUtility.TryParseHtmlString("#" + hex, out var barColor);
+            var r = GUILayoutUtility.GetRect(w - _s.Px(30), _s.Px(8));
+            _s.Bar(r, (float)exposure, barColor);
+            GUILayout.Label(EscapeStyles.C(EscapeStyles.Dim, $"BELIEF ON YOU {exposure,4:P0}   SEEN {stage.Detections}   CAUGHT {stage.Captures}"), _s.MachineSmall);
+            if (stage.OnAlert) GUILayout.Label(EscapeStyles.C(EscapeStyles.Dim, $"sensors spot you {stage.Tuning.AlertSpotBoost:0.#}× faster"), _s.Small);
+
+            // Live challenges, so a run has stakes before the results screen: stay unseen, beat par.
+            GUILayout.Space(_s.Px(6));
+            double parLeft = stage.Definition.Par - stage.Time;
+            string ghost = stage.Detections == 0 ? EscapeStyles.C(EscapeStyles.Good, "◆ GHOST") : EscapeStyles.C(EscapeStyles.Faint, "◇ GHOST");
+            string par = parLeft >= 0 ? EscapeStyles.C(EscapeStyles.Good, $"◆ PAR −{EscapeStyles.FormatTime(parLeft)}") : EscapeStyles.C(EscapeStyles.Faint, $"◇ PAR +{EscapeStyles.FormatTime(-parLeft)}");
+            GUILayout.Label($"{ghost}    {par}    {EscapeStyles.C(EscapeStyles.Faint, "TAB: SPEC SHEET")}", _s.MachineSmall);
             GUILayout.EndVertical();
             GUILayout.EndArea();
         }
@@ -150,7 +172,8 @@ namespace LowObservable.Unity.Escape
             float w = _s.Px(330);
             GUILayout.BeginArea(new Rect(Screen.width - w - _s.Px(12), _s.Px(12), w, _s.Px(220)));
             GUILayout.BeginVertical(_s.Panel);
-            foreach (var line in _feed) GUILayout.Label(line, _s.Small);
+            GUILayout.Label(EscapeStyles.C(EscapeStyles.Faint, "EVENT LOG"), _s.MachineSmall);
+            foreach (var line in _feed) GUILayout.Label(line, _s.MachineSmall);
             GUILayout.EndVertical();
             GUILayout.EndArea();
         }
@@ -169,7 +192,7 @@ namespace LowObservable.Unity.Escape
                 int n = System.Array.IndexOf(ToolInfo.All, t) + 1;
                 int charges = stage.Charges(t);
                 string count = t == ToolKind.Throw ? $"carrying {charges}" : $"x{charges}";
-                string dim = charges > 0 ? "" : "<color=#777>";
+                string dim = charges > 0 ? "" : "<color=#8A93A6>";
                 string undim = charges > 0 ? "" : "</color>";
                 GUI.Box(new Rect(x, y, slot, h), $"{dim}<b>{n}  {ToolInfo.Name(t)}</b>\n{count}{undim}", sel ? _s.Selected : _s.Box);
                 x += slot + gap;
@@ -177,19 +200,19 @@ namespace LowObservable.Unity.Escape
 
             string prompt = stage.InteractPrompt();
             float py = y - _s.Px(34);
-            if (prompt != null) GUI.Label(new Rect(0, py, Screen.width, _s.Px(28)), $"<b>[E]</b> {prompt}", _s.Center);
+            if (prompt != null) GUI.Label(new Rect(0, py, Screen.width, _s.Px(28)), $"{EscapeStyles.C(EscapeStyles.Warm, "<b>[E]</b>")} {prompt}", _s.Center);
             if (input != null && stage.HasTool(input.SelectedTool) && !stage.Hidden)
             {
                 var aim = new Vec2(input.CursorWorld.x, input.CursorWorld.y);
                 string reason = stage.ToolBlockedReason(input.SelectedTool, aim);
                 string extra = input.SelectedTool == ToolKind.Mirror ? "  (scroll to rotate)" : "";
                 if (reason != null && !(input.SelectedTool == ToolKind.Throw && stage.Carried == 0))
-                    GUI.Label(new Rect(0, py - _s.Px(24), Screen.width, _s.Px(24)), $"<color=#999>{ToolInfo.Name(input.SelectedTool)}: {reason}{extra}</color>", _s.Center);
+                    GUI.Label(new Rect(0, py - _s.Px(24), Screen.width, _s.Px(24)), $"<color=#8A93A6>{ToolInfo.Name(input.SelectedTool)}: {reason}{extra}</color>", _s.Center);
                 else if (reason == null && extra.Length > 0)
-                    GUI.Label(new Rect(0, py - _s.Px(24), Screen.width, _s.Px(24)), $"<color=#999>Mirror{extra}</color>", _s.Center);
+                    GUI.Label(new Rect(0, py - _s.Px(24), Screen.width, _s.Px(24)), $"<color=#8A93A6>Mirror{extra}</color>", _s.Center);
             }
             if (stage.Mode == MoveMode.Run && stage.Stamina <= 0.01)
-                GUI.Label(new Rect(0, py - _s.Px(48), Screen.width, _s.Px(24)), "<color=#FF8080>Out of breath</color>", _s.Center);
+                GUI.Label(new Rect(0, py - _s.Px(48), Screen.width, _s.Px(24)), "<color=#FF5A5F>Out of breath</color>", _s.Center);
         }
 
         private void DrawToasts()
@@ -204,7 +227,7 @@ namespace LowObservable.Unity.Escape
                 GUI.color = new Color(1f, 1f, 1f, alpha);
                 GUILayout.BeginArea(new Rect((Screen.width - w) * 0.5f, y, w, _s.Px(140)));
                 GUILayout.BeginVertical(_s.Panel);
-                GUILayout.Label($"<color=#7CFFA0><b>{t.title}</b></color>", _s.Label);
+                GUILayout.Label(EscapeStyles.C(EscapeStyles.Good, "<b>" + t.title + "</b>"), _s.Machine);
                 GUILayout.Label(t.body, _s.Small);
                 GUILayout.EndVertical();
                 GUILayout.EndArea();
@@ -237,7 +260,7 @@ namespace LowObservable.Unity.Escape
         /// <summary>Spec sheet body, shared with the briefing and the codex.</summary>
         public static void DrawSpecBody(EscapeStyles s, TrackerSpec spec, EscapeGame game)
         {
-            GUILayout.Label($"<color=#FF6070><b>{spec.ProductName}</b></color>  <color=#888>Halvorsen Applied Autonomy</color>", s.Heading);
+            GUILayout.Label($"<color=#FF5A5F><b>{spec.ProductName}</b></color>  <color=#8A93A6>Halvorsen Applied Autonomy</color>", s.Heading);
             GUILayout.Label($"<i>{spec.Tagline}</i>", s.Label);
             GUILayout.Space(s.Px(6));
             GUILayout.Label("<b>How it works</b>", s.Label);
@@ -257,7 +280,7 @@ namespace LowObservable.Unity.Escape
             foreach (var info in Exploits.ForTracker(spec.Kind))
             {
                 bool known = game.Progress.Exploits.Contains(info.Id) || (game.Stage != null && IsFoundThisRun(game, info.Id));
-                GUILayout.Label(known ? $"<color=#7CFFA0>✓ {info.Title}</color>  <color=#999>{info.Term}</color>" : "<color=#666>?  Undiscovered</color>", s.Small);
+                GUILayout.Label(known ? $"<color=#7CFFA0>✓ {info.Title}</color>  <color=#8A93A6>{info.Term}</color>" : "<color=#5A6273>?  Undiscovered</color>", s.Small);
             }
         }
 
@@ -265,6 +288,46 @@ namespace LowObservable.Unity.Escape
         {
             foreach (var e in game.Stage.Exploits.Found) if (e == id) return true;
             return false;
+        }
+
+        private void DrawCaptureFlash()
+        {
+            float k = 1f - (Time.time - _capturedAt) / CaptureFlashSeconds;
+            if (k <= 0f) return;
+            var old = GUI.color;
+            GUI.color = new Color(0.9f, 0.05f, 0.08f, 0.35f * k);
+            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
+            GUI.color = old;
+        }
+
+        /// <summary>
+        /// Off-screen threats: a red chevron on the screen edge toward any robot that is chasing you or has
+        /// half-noticed you, so a pursuit you can't see still reads. Truth about WARDEN's hardware, which the
+        /// player always sees on screen anyway.
+        /// </summary>
+        private void DrawThreatArrows(Stage stage)
+        {
+            var cam = Camera.main;
+            if (cam == null) return;
+            float margin = _s.Px(28);
+            foreach (var u in stage.Units)
+            {
+                bool threat = u.Mode == GuardMode.Chase || u.Spotting >= stage.Tuning.SuspiciousAt;
+                if (!threat) continue;
+                var vp = cam.WorldToViewportPoint(u.Pose.Position.ToVector3());
+                if (vp.x >= 0f && vp.x <= 1f && vp.y >= 0f && vp.y <= 1f) continue;
+                var dir = new Vector2(vp.x - 0.5f, vp.y - 0.5f);
+                float t = 0.5f / Mathf.Max(Mathf.Abs(dir.x), Mathf.Abs(dir.y));
+                var edge = new Vector2(0.5f + dir.x * t, 0.5f + dir.y * t);
+                float x = Mathf.Clamp(edge.x * Screen.width, margin, Screen.width - margin);
+                float y = Mathf.Clamp((1f - edge.y) * Screen.height, margin, Screen.height - margin);
+                float angle = Mathf.Atan2(-dir.y, dir.x) * Mathf.Rad2Deg;
+                var hex = u.Mode == GuardMode.Chase ? EscapeStyles.Danger : EscapeStyles.Warm;
+                var matrix = GUI.matrix;
+                GUIUtility.RotateAroundPivot(angle, new Vector2(x, y));
+                GUI.Label(new Rect(x - margin, y - margin, margin * 2, margin * 2), EscapeStyles.C(hex, "<b>▶</b>"), _s.MachineCenter);
+                GUI.matrix = matrix;
+            }
         }
 
         private void DrawBarks(Stage stage)
@@ -281,13 +344,13 @@ namespace LowObservable.Unity.Escape
                 else if (!b.roomba && b.unit >= 0 && b.unit < stage.Units.Count) pos = stage.Units[b.unit].Pose.Position.ToVector3();
                 var sp = cam.WorldToScreenPoint(pos + new Vector3(0f, 0.8f, 0f));
                 if (sp.z < 0) continue;
-                var content = new GUIContent(b.roomba ? $"<color=#9FF0FF>{b.text}</color>" : $"<color=#FFC070><b>{b.text}</b></color>");
-                var size = _s.Small.CalcSize(content);
+                var content = new GUIContent(b.roomba ? EscapeStyles.C(EscapeStyles.MachineHex, b.text) : EscapeStyles.C(EscapeStyles.Danger, "<b>▸ " + b.text + "</b>"));
+                var size = _s.MachineSmall.CalcSize(content);
                 var rect = new Rect(sp.x - size.x * 0.5f - _s.Px(4), Screen.height - sp.y - size.y, size.x + _s.Px(8), size.y);
                 var old = GUI.color;
                 GUI.color = new Color(1f, 1f, 1f, Mathf.Clamp01((b.until - now) / 0.4f));
                 GUI.Box(rect, GUIContent.none, _s.Panel);
-                GUI.Label(new Rect(rect.x + _s.Px(4), rect.y, size.x, size.y), content, _s.Small);
+                GUI.Label(new Rect(rect.x + _s.Px(4), rect.y, size.x, size.y), content, _s.MachineSmall);
                 GUI.color = old;
             }
         }
